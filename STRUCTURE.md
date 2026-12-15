@@ -1,0 +1,56 @@
+# Structure
+
+What the Planning Assistant does and how it's built. Keep this up to date whenever a feature, the data model or the code layout changes. For how to *use* the app, see `README.md`; for the rules of working on it, see `AGENTS.md`.
+
+## What it is
+
+A sprint planning board for a product owner (João) whose one team works across several products (GBS, GBM and TTS by default; more can be added in the app). Topics are listed by priority on the left, sprints run across the top, and story cards sit in the grid and are dragged between sprints and topics. It replaces a Jira Product Discovery calendar view for showing stakeholders the plan.
+
+## Features
+
+Each feature lists how it behaves and where it lives in `app.js`. The behaviours marked **(decision)** were chosen by João; don't change them without asking.
+
+- **Views** (`renderViews`): the board opens on **All products** (decision); each product tab filters to that product's topics and stories. The current view is the `view` variable (`ALL` or a product id), not saved.
+- **Products** (`productForm`, `deleteProduct`, `productUsage`, `renderProductStyles`): user-managed. `+ Product` next to the tabs adds one (name up to 12 characters, unique, not "All"; colour suggested from `PRODUCT_COLOURS`) and switches to it. `Edit` appears on the selected product's tab to rename, recolour or delete. Deleting a product deletes its stories and the topics that belong only to it; shared topics just lose that product. The last product can't be deleted.
+- **Sprints** (`sprintForm`, `sprintHeader`): columns sorted by start date, current sprint highlighted. `+ Sprint` pre-fills (decision): start on the first Monday after the previous sprint ends, end on the Friday of the following week (`SPRINT_END_OFFSET = 11`), the previous capacity, and the name `Sprint NN/YY` (`nextSprintName`; NN restarts each year). Deleting a sprint moves its stories to the next sprint (or the previous one if it was last).
+- **Capacity** (`loadBlock`): one team capacity per sprint, typed in the sprint header. The bar is split by product; amber at 85%, red when over (decision). In a product view other products' share is greyed out but still counts.
+- **Quarter and month bars** (`timeline`, `timelineSegments`, `columnPos`): two bars above the sprint headers; a month starting mid-sprint starts partway through that column (decision).
+- **Topics** (`epicForm`, `epicCell`, `placeEpic`): what Jira calls epics are called **topics** in the UI (decision). Rows in one global priority order, reordered by drag (`⋮⋮`) or ▲ ▼. A topic can belong to several products (multi-colour stripe, a badge per product). Optional Jira key or URL, turned into a link with the Jira base URL from Settings (`epicLink`). Topics don't show point totals (decision).
+- **Stories** (`storyForm`, `storyCard`, `storyCell`, `moveStory`): cards with a short name and points. Every story is in a sprint: there is no backlog (decision). Dragging onto another topic keeps the story's product if that topic has it, otherwise it takes the topic's first product (`productFor`). Stories without a topic sit in the "No topic" row.
+- **Settings** (`settingsForm`): the Jira base URL.
+- **Export / Import** (`exportData`, `importData`): the whole plan as JSON; import replaces everything after a confirmation.
+- **Demo data** (`loadDemo`): offered on the empty board; four sprints of sample topics and stories for GBS, GBM and TTS (re-adds any of those products that were deleted).
+
+## Files
+
+No build step, no dependencies, no framework. `index.html` is opened directly in a browser (`file://`).
+
+- `index.html`: static shell: toolbar (product tabs in `#products`, action buttons), `#board`, the `#empty` state, and one `<dialog>` reused by every form.
+- `app.js`: all logic in one file, in `// ---------- Section ----------` blocks: State, Helpers, Dialog/forms, Product, Sprint, Epic (topic), Story, Drag and drop, Rendering, Settings/import/export/demo, Wire up.
+- `styles.css`: all styling, using CSS custom properties. Product colours are not in here (see below).
+
+## How the code works
+
+- **Rendering is "rebuild everything"**: change `state`, then call `commit()` (enforces invariants, saves to localStorage, re-renders) or `render()` for view-only changes.
+- **DOM** is built with the `h(tag, props, ...children)` helper (`onX` props become listeners, `dataset` and `class` are supported, `null`/`false` children are skipped).
+- **Forms** go through `openForm({ title, fields, onSave, onDelete, deleteConfirm })`. Field types: text, number, date, url, color, `select` (options may have a `group`) and `checks` (checkbox list). `onSave` returns an error string to keep the dialog open, or nothing to save and close.
+- **Drag and drop** uses native HTML5 events; the `drag` variable holds `{ type: 'story' | 'epic', id }` while dragging.
+- **Product colours are generated CSS**: `renderProductStyles()` writes `[data-product="<id>"] { --product; --product-soft }` into `<style id="product-colours">`. Put `data-product` on an element and use `var(--product)` / `var(--product-soft)` in CSS.
+- **Dates** are ISO `YYYY-MM-DD` strings in local time, handled with `parseISO` / `toISO` / `addDays` (never `new Date('YYYY-MM-DD')`, which parses as UTC).
+
+## Data model
+
+Saved in `localStorage` under `planning-assistant:v2` (`planning-assistant:v1` is a legacy key still read and migrated by `migrateV1`). Export files are the same JSON plus a `version` field (currently 3). `normalizeState()` runs on load and on import, and upgrades older shapes.
+
+```
+{ jiraBaseUrl, products: [{ id, name, color }], sprints: [{ id, name, start, end, capacity }],
+  epics: [{ id, name, products: [productId], jira }], stories: [{ id, title, points, epicId, product, sprintId }] }
+```
+
+Invariants:
+- Topics are stored as `epics` and stories reference `epicId`, for compatibility with older plans; only the UI says "topic".
+- Products have a stable `id` (what topics and stories reference) and an editable `name` and `color`. Defaults use `GBS`/`GBM`/`TTS` as ids; new ones get a random `uid()`. Display names with `productName(id)`, never the raw id. There is always at least one product; plans without a `products` list get the three defaults.
+- One team, one set of sprints: capacity is per sprint, not per product.
+- A topic has one or more products; a story has exactly one, which must be one of its topic's products. Stories without a topic have `epicId: null`.
+- Every story is in a sprint; `scheduleOrphans()` enforces this on every commit.
+- Topic priority is the array order of `state.epics`, shared by all views.
