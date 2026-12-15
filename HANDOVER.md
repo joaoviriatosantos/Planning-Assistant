@@ -1,14 +1,16 @@
 # Handover
 
-_Last updated: 2026-12-15 14:36 · built on `ffaa8f7` · pushed to `main`_
+_Last updated: 2026-12-15 14:42 · built on `d92ed7a` · committed in the session worktree, not yet pushed to `main`_
 
 ## Goal
-Keep the board generic so anyone can use it: no specific people, teams or products in the repo.
+Make sprint planning quicker: work out each sprint's capacity from the team instead of guessing a number. Keep the board generic: no specific people, teams or products in the repo.
 
 ## Where the code is
-- `main` is the only shared branch (see "Git" in AGENTS.md) and has everything below. There are no other branches on GitHub.
+- `main` is the only shared branch (see "Git" in AGENTS.md). `0b7dd7f` and `d92ed7a` are committed on the session branch and go to `main` when the user says "push". There are no other branches on GitHub.
 
 ## Latest changes
+- Capacity calculator: a `Calculate` link next to each sprint's capacity asks for points per team member, team size and each developer's days off, then sets the capacity to ⌊Σ points × available days ÷ working days⌋. Working days are Monday to Friday; holidays are entered as days off. The inputs are saved per sprint (`sprint.capacityCalc`) and carried to the next sprint with zero days off (`d92ed7a`).
+- Creating a product no longer switches to that product's view; the current view stays (`0b7dd7f`).
 - New boards start with three placeholder products, Product A, B and C (`DEFAULT_PRODUCTS`). The demo uses them, with generic Jira keys (`DEMO-101`). Plans saved without a product list rebuild it from the product ids they use (`productsInUse`), and v1 plans take their products from their own keys (`migrateV1`), so existing plans keep their products (`bde1d26`).
 - README, STRUCTURE and AGENTS no longer mention specific people, teams or products (`bde1d26`).
 - `+ Product` moved from the product tabs to the toolbar, next to `+ Story`; quarter and month labels are centred (`ffaa8f7`).
@@ -21,6 +23,7 @@ Keep the board generic so anyone can use it: no specific people, teams or produc
 1. Idea, not started: import epics, stories, points and sprints from Jira instead of typing them in.
 
 ## Open questions
+- Calculator assumptions the user hasn't confirmed: weekdays only, rounding down, developers labelled "Developer 1, 2, …" rather than by name.
 - Should products be reorderable? New products are added at the end of the tabs today.
 - `+ Story` in the toolbar while viewing one product starts with "No topic". Keep that, or default to that product's top topic?
 
