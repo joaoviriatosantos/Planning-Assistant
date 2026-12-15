@@ -690,7 +690,7 @@ function epicForm(epic) {
       state.epics = state.epics.filter((e) => e.id !== epic.id);
       state.stories.forEach((s) => { if (s.epicId === epic.id) s.epicId = null; });
     }),
-    deleteConfirm: epic && `Delete topic "${epic.name}"? Its stories move to "No topic".`,
+    deleteConfirm: epic && `Delete topic "${epic.name}"? Its stories move to the last row, without a topic.`,
   });
 }
 
@@ -892,18 +892,11 @@ function sprintHeader(sprint) {
   );
 }
 
-// Shown under the lowest topic (or on "No topic" when the view has none); new topics go to the bottom of the list.
-function addEpicButton() {
-  return h('button', { type: 'button', class: 'add', draggable: 'false', onClick: () => epicForm(null) }, '+ topic');
-}
-
 function epicCell(epic, index, visible) {
+  // The last row holds stories without a topic; its label is a button that adds a topic at the bottom of the list.
   if (!epic) {
-    return h('div', { class: 'epic no-epic' },
-      h('span', { class: 'handle' }),
-      h('span', {}),
-      h('span', {}, 'No topic'),
-      visible.length === 0 && addEpicButton(),
+    return h('div', { class: 'epic no-epic', title: 'Stories in this row have no topic' },
+      h('button', { type: 'button', class: 'add', onClick: () => epicForm(null) }, '+ topic'),
     );
   }
 
@@ -957,7 +950,6 @@ function epicCell(epic, index, visible) {
         }, '▼'),
       ),
     ),
-    index === visible.length - 1 && addEpicButton(),
   );
   return el;
 }
