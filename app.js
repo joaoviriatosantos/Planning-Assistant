@@ -53,7 +53,23 @@ function normalizeState(raw) {
       if (!PRODUCTS.includes(st.product)) st.product = PRODUCTS[0];
     }
   });
+  scheduleOrphans(s);
   return { jiraBaseUrl: s.jiraBaseUrl, sprints: s.sprints, epics: s.epics, stories: s.stories };
+}
+
+// The sprint new or unscheduled stories go to: the current/next sprint, else the latest one.
+function defaultSprintId(sprints) {
+  const sorted = [...sprints].sort((a, b) => a.start.localeCompare(b.start));
+  const today = todayISO();
+  return (sorted.find((s) => s.end >= today) || sorted[sorted.length - 1])?.id ?? null;
+}
+
+// There is no backlog: every story must sit in a sprint.
+function scheduleOrphans(s) {
+  const fallback = defaultSprintId(s.sprints);
+  if (!fallback) return;
+  const ids = new Set(s.sprints.map((sp) => sp.id));
+  s.stories.forEach((st) => { if (!ids.has(st.sprintId)) st.sprintId = fallback; });
 }
 
 function loadState() {
@@ -74,6 +90,7 @@ function save() {
 }
 
 function commit() {
+  scheduleOrphans(state);
   save();
   render();
 }
@@ -105,8 +122,9 @@ const parseISO = (iso) => {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d);
 };
-const toISO = (d) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function toISO(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 const addDays = (iso, n) => {
   const d = parseISO(iso);
   d.setDate(d.getDate() + n);
@@ -114,13 +132,19 @@ const addDays = (iso, n) => {
 };
 const fmtDate = (iso, withYear) =>
   parseISO(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: withYear ? 'numeric' : undefined });
-const todayISO = () => toISO(new Date());
+function todayISO() {
+  return toISO(new Date());
+}
 
-function nextMondayISO() {
-  const d = new Date();
+// First Monday strictly after the given ISO date (default: today).
+function nextMondayISO(afterISO = todayISO()) {
+  const d = parseISO(afterISO);
   d.setDate(d.getDate() + (((8 - d.getDay()) % 7) || 7));
   return toISO(d);
 }
+
+// Sprints run Monday → Friday of the following week.
+const SPRINT_END_OFFSET = 11;
 
 const sortedSprints = () => [...state.sprints].sort((a, b) => a.start.localeCompare(b.start));
 const sumPoints = (stories) => stories.reduce((t, s) => t + (Number(s.points) || 0), 0);
@@ -229,10 +253,7 @@ function epicOptions() {
 }
 
 function sprintOptions() {
-  return [
-    { value: '', label: 'Backlog (unplanned)' },
-    ...sortedSprints().map((s) => ({ value: s.id, label: `${s.name} (${fmtDate(s.start)} – ${fmtDate(s.end)})` })),
-  ];
+  return sortedSprints().map((s) => ({ value: s.id, label: `${s.name} (${fmtDate(s.start)} – ${fmtDate(s.end)})` }));
 }
 
 function parsePoints(v) {
@@ -246,15 +267,17 @@ function parsePoints(v) {
 function sprintForm(sprint) {
   const all = sortedSprints();
   const last = all[all.length - 1];
+  const index = sprint ? all.findIndex((s) => s.id === sprint.id) : -1;
+  const moveTo = sprint && (all[index + 1] || all[index - 1]);
+  const storyCount = sprint ? state.stories.filter((s) => s.sprintId === sprint.id).length : 0;
   let defaults = sprint;
   if (!sprint) {
-    const start = last ? addDays(last.end, 1) : nextMondayISO();
-    const length = last ? Math.round((parseISO(last.end) - parseISO(last.start)) / 86400000) : 13;
+    const start = nextMondayISO(last ? last.end : undefined);
     const lastNum = last && last.name.match(/(\d+)\s*$/);
     defaults = {
       name: lastNum ? last.name.replace(/(\d+)\s*$/, String(Number(lastNum[1]) + 1)) : `Sprint ${all.length + 1}`,
       start,
-      end: addDays(start, length),
+      end: addDays(start, SPRINT_END_OFFSET),
       capacity: last ? last.capacity : '',
     };
   }
@@ -277,9 +300,14 @@ function sprintForm(sprint) {
     },
     onDelete: sprint && (() => {
       state.sprints = state.sprints.filter((s) => s.id !== sprint.id);
-      state.stories.forEach((s) => { if (s.sprintId === sprint.id) s.sprintId = null; });
+      if (moveTo) state.stories.forEach((s) => { if (s.sprintId === sprint.id) s.sprintId = moveTo.id; });
+      else state.stories = state.stories.filter((s) => s.sprintId !== sprint.id);
     }),
-    deleteConfirm: sprint && `Delete "${sprint.name}"? Its stories go back to the backlog.`,
+    deleteConfirm: sprint && (
+      storyCount === 0 ? `Delete "${sprint.name}"?`
+        : moveTo ? `Delete "${sprint.name}"? Its ${storyCount} ${storyCount === 1 ? 'story moves' : 'stories move'} to "${moveTo.name}".`
+          : `Delete "${sprint.name}"? It's the only sprint, so its ${storyCount} ${storyCount === 1 ? 'story is' : 'stories are'} deleted too.`
+    ),
   });
 }
 
@@ -331,6 +359,10 @@ function placeEpic(id, targetId, after) {
 // ---------- Story ----------
 
 function storyForm(story, defaults = {}) {
+  if (state.sprints.length === 0) {
+    if (confirm('Stories are planned into sprints. Add a sprint first?')) sprintForm(null);
+    return;
+  }
   const epicValue = (epicId, product) => epicId || `none:${product}`;
   const defaultProduct = defaults.product || (view === ALL ? PRODUCTS[0] : view);
   openForm({
@@ -345,7 +377,13 @@ function storyForm(story, defaults = {}) {
         options: epicOptions(),
         value: story ? epicValue(story.epicId, story.product) : epicValue(defaults.epicId, defaultProduct),
       },
-      { name: 'sprintId', label: 'Sprint', type: 'select', options: sprintOptions(), value: story ? story.sprintId ?? '' : defaults.sprintId ?? '' },
+      {
+        name: 'sprintId',
+        label: 'Sprint',
+        type: 'select',
+        options: sprintOptions(),
+        value: story ? story.sprintId : defaults.sprintId || defaultSprintId(state.sprints),
+      },
     ],
     onSave: (d) => {
       const points = parsePoints(d.points);
@@ -356,7 +394,7 @@ function storyForm(story, defaults = {}) {
         points,
         epicId: epic ? epic.id : null,
         product: epic ? epic.product : d.epic.replace(/^none:/, ''),
-        sprintId: d.sprintId || null,
+        sprintId: d.sprintId,
       };
       if (story) Object.assign(story, data);
       else state.stories.push({ id: uid(), ...data });
@@ -573,11 +611,11 @@ function storyCard(story, showProduct) {
 
 function storyCell(epic, sprint) {
   const epicId = epic ? epic.id : null;
-  const sprintId = sprint ? sprint.id : null;
+  const sprintId = sprint.id;
   const stories = state.stories.filter((s) =>
-    (s.epicId || null) === epicId && (s.sprintId || null) === sprintId && inView(s));
+    (s.epicId || null) === epicId && s.sprintId === sprintId && inView(s));
   const showProduct = !epic && view === ALL;
-  const cls = ['cell', sprint ? '' : 'backlog', sprint && isCurrent(sprint) ? 'current' : ''].filter(Boolean).join(' ');
+  const cls = isCurrent(sprint) ? 'cell current' : 'cell';
   const cell = h('div', {
     class: cls,
     onDragover: (e) => {
@@ -612,9 +650,8 @@ function renderBoard() {
   const sprints = sortedSprints();
   const epics = visibleEpics();
   const board = document.getElementById('board');
-  board.style.gridTemplateColumns = `var(--epic-col) var(--col) repeat(${sprints.length}, var(--col))`;
+  board.style.gridTemplateColumns = `var(--epic-col) repeat(${sprints.length}, var(--col))`;
 
-  const backlog = state.stories.filter((s) => !s.sprintId && inView(s));
   const cells = [
     h('div', { class: 'head corner' },
       h('div', {},
@@ -622,17 +659,11 @@ function renderBoard() {
         h('div', { class: 'hint' }, 'By priority · drag ⋮⋮ to reorder'),
       ),
     ),
-    h('div', { class: 'head backlog-head' },
-      h('strong', {}, 'Backlog'),
-      h('div', { class: 'dates' }, 'Not planned in a sprint'),
-      h('div', { class: 'load' }, `${backlog.length} ${backlog.length === 1 ? 'story' : 'stories'}`),
-    ),
     ...sprints.map(sprintHeader),
   ];
 
   [...epics, null].forEach((epic, i) => {
     cells.push(epicCell(epic, i, epics));
-    cells.push(storyCell(epic, null));
     sprints.forEach((s) => cells.push(storyCell(epic, s)));
   });
 
@@ -697,7 +728,7 @@ function loadDemo() {
     id: uid(),
     name: `Sprint ${i + 1}`,
     start: addDays(start, i * 14),
-    end: addDays(start, i * 14 + 13),
+    end: addDays(start, i * 14 + SPRINT_END_OFFSET),
     capacity: 40,
   }));
   const epic = (name, product, jira) => ({ id: uid(), name, product, jira });
@@ -719,11 +750,11 @@ function loadDemo() {
     { title: 'Lazy-load payment SDK', points: 5, epicId: e2, sprintId: s2 },
     { title: 'Welcome screens', points: 5, epicId: e3, sprintId: s2 },
     { title: 'KYC step redesign', points: 13, epicId: e3, sprintId: s3 },
-    { title: 'Onboarding analytics', points: 3, epicId: e3, sprintId: null },
+    { title: 'Onboarding analytics', points: 3, epicId: e3, sprintId: s4 },
     { title: 'Provider sandbox setup', points: 5, epicId: e4, sprintId: s3 },
     { title: 'Dual-run payments', points: 13, epicId: e4, sprintId: s4 },
     { title: 'Promo rules API', points: 8, epicId: e5, sprintId: s4 },
-    { title: 'Tech debt: logging', points: 2, epicId: null, product: 'TTS', sprintId: null },
+    { title: 'Tech debt: logging', points: 2, epicId: null, product: 'TTS', sprintId: s3 },
   ].map((s) => ({ id: uid(), ...s, product: s.product || epicById(s.epicId).product }));
   view = ALL;
   commit();

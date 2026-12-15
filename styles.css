@@ -155,8 +155,6 @@ button.link:hover { color: var(--accent); background: none; text-decoration: und
 .breakdown { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 5px; color: var(--muted); font-weight: 400; }
 .faded { opacity: .35; }
 
-.backlog-head { background: #f0f2f5; }
-.backlog-head .dates { color: var(--muted); font-size: 12px; margin-top: 2px; }
 
 .epic {
   position: sticky;
@@ -201,7 +199,6 @@ button.link:hover { color: var(--accent); background: none; text-decoration: und
   gap: 6px;
   background: var(--bg);
 }
-.cell.backlog { background: #eef1f4; }
 .cell.current { background: #fffbe0; }
 .cell.drop-target { background: var(--accent-soft); outline: 2px dashed var(--accent); outline-offset: -3px; }
 .cell .add {
