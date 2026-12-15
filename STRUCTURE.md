@@ -14,6 +14,7 @@ Each feature lists how it behaves and where it lives in `app.js`. The behaviours
 - **Products** (`productForm`, `deleteProduct`, `productUsage`, `renderProductStyles`): user-managed. `+ Product` in the toolbar, next to `+ Story` (decision), adds one (name up to 12 characters, unique, not "All"; colour suggested from `PRODUCT_COLOURS`); the current view stays as it was (decision). `Edit` appears on the selected product's tab to rename, recolour or delete. Deleting a product deletes its stories and the topics that belong only to it; shared topics just lose that product. The last product can't be deleted.
 - **Sprints** (`sprintForm`, `sprintHeader`): columns sorted by start date, current sprint highlighted. `+ Sprint` pre-fills (decision): start on the first Monday after the previous sprint ends, end on the Friday of the following week (`SPRINT_END_OFFSET = 11`), the previous capacity, and the name `Sprint NN/YY` (`nextSprintName`; NN restarts each year). Deleting a sprint moves its stories to the next sprint (or the previous one if it was last).
 - **Capacity** (`loadBlock`): one team capacity per sprint, typed in the sprint header. The bar is split by product; amber at 85%, red when over (decision). In a product view other products' share is greyed out but still counts.
+- **Capacity calculator** (`capacityCalculator`, `workingDays`, `expectedCapacity`, `calcDefaults`): the `Calculate` link in a sprint header asks for points per team member per sprint, team size (1–`MAX_TEAM_SIZE` = 50) and days off per developer, and sets `sprint.capacity` to ⌊Σ perPerson × (working − off) / working⌋ (decision: rounded down). Working days are Monday to Friday between the sprint dates; public holidays aren't known, so the user enters them as days off. The inputs are saved as `sprint.capacityCalc` and pre-fill the dialog next time; a sprint with no calculation starts from the latest earlier calculated sprint's points and team size, with zero days off. Typing the capacity by hand still works and keeps `capacityCalc`.
 - **Quarter and month bars** (`timeline`, `timelineSegments`, `columnPos`): two bars above the sprint headers, labels centred; a month starting mid-sprint starts partway through that column (decision).
 - **Topics** (`epicForm`, `epicCell`, `placeEpic`): what Jira calls epics are called **topics** in the UI (decision). Rows in one global priority order, reordered by drag (`⋮⋮`) or ▲ ▼. A topic can belong to several products (multi-colour stripe, a badge per product). Optional Jira key or URL, turned into a link with the Jira base URL from Settings (`epicLink`). Topics don't show point totals (decision).
 - **Stories** (`storyForm`, `storyCard`, `storyCell`, `moveStory`): cards with a short name and points. Every story is in a sprint: there is no backlog (decision). Dragging onto another topic keeps the story's product if that topic has it, otherwise it takes the topic's first product (`productFor`). Stories without a topic sit in the "No topic" row.
@@ -43,7 +44,7 @@ No build step, no dependencies, no framework. `index.html` is opened directly in
 Saved in `localStorage` under `planning-assistant:v2` (`planning-assistant:v1` is a legacy key still read and migrated by `migrateV1`). Export files are the same JSON plus a `version` field (currently 3). `normalizeState()` runs on load and on import, and upgrades older shapes.
 
 ```
-{ jiraBaseUrl, products: [{ id, name, color }], sprints: [{ id, name, start, end, capacity }],
+{ jiraBaseUrl, products: [{ id, name, color }], sprints: [{ id, name, start, end, capacity, capacityCalc? }],
   epics: [{ id, name, products: [productId], jira }], stories: [{ id, title, points, epicId, product, sprintId }] }
 ```
 
@@ -51,6 +52,7 @@ Invariants:
 - Topics are stored as `epics` and stories reference `epicId`, for compatibility with older plans; only the UI says "topic".
 - Products have a stable `id` (what topics and stories reference) and an editable `name` and `color`. The defaults (`DEFAULT_PRODUCTS`) are Product A, B and C; new ones get a random `uid()`. Display names with `productName(id)`, never the raw id. There is always at least one product. Plans saved without a `products` list get one rebuilt from the product ids their topics and stories use (`productsInUse`), named after those ids. A plan with no products gets the defaults.
 - One team, one set of sprints: capacity is per sprint, not per product.
+- `capacityCalc`, when present, is `{ perPerson > 0, daysOff: [non-empty list of numbers ≥ 0] }`; `normalizeState` drops anything else.
 - A topic has one or more products; a story has exactly one, which must be one of its topic's products. Stories without a topic have `epicId: null`.
 - Every story is in a sprint; `scheduleOrphans()` enforces this on every commit.
 - Topic priority is the array order of `state.epics`, shared by all views.

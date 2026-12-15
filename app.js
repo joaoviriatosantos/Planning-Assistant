@@ -96,6 +96,12 @@ function normalizeState(raw) {
       if (!ids.includes(st.product)) st.product = ids[0];
     }
   });
+  s.sprints.forEach((sp) => {
+    const c = sp.capacityCalc;
+    const valid = c && Number(c.perPerson) > 0 && Array.isArray(c.daysOff) && c.daysOff.length
+      && c.daysOff.every((n) => Number.isFinite(n) && n >= 0);
+    if (!valid) delete sp.capacityCalc;
+  });
   scheduleOrphans(s);
   return { jiraBaseUrl: s.jiraBaseUrl, products: s.products, sprints: s.sprints, epics: s.epics, stories: s.stories };
 }
@@ -291,7 +297,7 @@ function checksInput(f) {
     o.label)));
 }
 
-function openForm({ title, fields, onSave, onDelete, deleteLabel = 'Delete', deleteConfirm }) {
+function openForm({ title, fields, onSave, onDelete, deleteLabel = 'Delete', deleteConfirm, saveLabel = 'Save' }) {
   const error = h('p', { class: 'form-error', role: 'alert' });
   const form = h('form', { class: 'form' },
     h('h2', {}, title),
@@ -327,7 +333,7 @@ function openForm({ title, fields, onSave, onDelete, deleteLabel = 'Delete', del
       }, deleteLabel),
       h('span', { class: 'spacer' }),
       h('button', { type: 'button', onClick: () => dialog.close() }, 'Cancel'),
-      h('button', { type: 'submit', class: 'primary' }, 'Save'),
+      h('button', { type: 'submit', class: 'primary' }, saveLabel),
     ),
   );
 
@@ -533,6 +539,99 @@ function sprintForm(sprint) {
       suggested = nameInput.value = nextSprintName(startInput.value);
     });
   }
+}
+
+// ---------- Capacity calculator ----------
+
+const MAX_TEAM_SIZE = 50;
+
+// Monday to Friday between the sprint's start and end dates, inclusive.
+function workingDays(sprint) {
+  let n = 0;
+  for (let d = sprint.start; d <= sprint.end; d = addDays(d, 1)) {
+    const day = parseISO(d).getDay();
+    if (day !== 0 && day !== 6) n++;
+  }
+  return n;
+}
+
+// Each developer delivers the per-person points in proportion to the working days they're available.
+// Rounded down so the plan doesn't overcommit.
+function expectedCapacity(perPerson, daysOff, working) {
+  if (!working) return 0;
+  const total = daysOff.reduce((sum, off) => sum + (perPerson * Math.max(0, working - off)) / working, 0);
+  return Math.floor(total + 1e-9);
+}
+
+// This sprint's last calculation; otherwise the points and team size from the latest sprint
+// calculated before it (or any sprint), with no days off.
+function calcDefaults(sprint) {
+  if (sprint.capacityCalc) return sprint.capacityCalc;
+  const done = state.sprints.filter((s) => s.capacityCalc).sort((a, b) => a.start.localeCompare(b.start));
+  const prev = done.filter((s) => s.start <= sprint.start).pop() || done.pop();
+  return prev && { perPerson: prev.capacityCalc.perPerson, daysOff: prev.capacityCalc.daysOff.map(() => 0) };
+}
+
+function capacityCalculator(sprint) {
+  const working = workingDays(sprint);
+  const prev = calcDefaults(sprint);
+  openForm({
+    title: `Capacity for ${sprint.name}`,
+    saveLabel: 'Use this capacity',
+    fields: [
+      { name: 'perPerson', label: 'How many story points does one team member deliver in a sprint?', type: 'number', min: 0, step: 'any', value: prev?.perPerson ?? '', required: true },
+      { name: 'team', label: 'How many developers are in the team?', type: 'number', min: 1, step: 1, value: prev?.daysOff.length || '', required: true },
+    ],
+    onSave: (d) => {
+      const perPerson = Number(d.perPerson);
+      if (!(perPerson > 0)) return 'Enter the story points one team member delivers in a sprint.';
+      const team = Number(d.team);
+      if (!Number.isInteger(team) || team < 1 || team > MAX_TEAM_SIZE) return `Enter a team size from 1 to ${MAX_TEAM_SIZE}.`;
+      const daysOff = [];
+      for (let i = 0; i < team; i++) {
+        const off = d[`off-${i}`] === '' ? 0 : Number(d[`off-${i}`]);
+        if (!(off >= 0 && off <= working)) return `Developer ${i + 1}: days off must be from 0 to ${working}.`;
+        daysOff.push(off);
+      }
+      sprint.capacity = expectedCapacity(perPerson, daysOff, working);
+      sprint.capacityCalc = { perPerson, daysOff };
+    },
+  });
+
+  const form = dialog.querySelector('form');
+  const perInput = form.querySelector('input[name="perPerson"]');
+  const teamInput = form.querySelector('input[name="team"]');
+  const people = h('div', { class: 'people', role: 'group', 'aria-label': 'Days off per developer' });
+  const result = h('p', { class: 'calc-result', 'aria-live': 'polite' });
+  const typed = [...(prev?.daysOff ?? [])];
+
+  form.querySelector('h2').after(h('p', { class: 'calc-intro' },
+    `${sprint.name} has ${working} working ${working === 1 ? 'day' : 'days'} (Monday to Friday, ${fmtDate(sprint.start)} – ${fmtDate(sprint.end, true)}). Count public holidays as days off for everyone.`));
+  form.querySelector('.form-error').before(
+    h('div', { class: 'field' }, h('span', {}, 'How many days off does each developer have in this sprint?'), people),
+    result,
+  );
+
+  const update = () => {
+    const per = Number(perInput.value);
+    const offs = [...people.querySelectorAll('input')].map((i) => Number(i.value) || 0);
+    const total = offs.reduce((a, b) => a + b, 0);
+    result.textContent = per > 0 && offs.length
+      ? `Expected capacity: ${expectedCapacity(per, offs, working)} pts (${offs.length} ${offs.length === 1 ? 'developer' : 'developers'}, ${total} ${total === 1 ? 'day' : 'days'} off in total)`
+      : 'Fill in the points per team member and the team size to see the capacity.';
+  };
+  const syncPeople = () => {
+    people.querySelectorAll('input').forEach((input, i) => { typed[i] = input.value; });
+    const n = Math.min(MAX_TEAM_SIZE, Math.max(0, Math.floor(Number(teamInput.value)) || 0));
+    people.replaceChildren(...Array.from({ length: n }, (_, i) => h('label', { class: 'person' },
+      h('span', {}, `Developer ${i + 1}`),
+      h('input', { name: `off-${i}`, type: 'number', min: 0, max: working, step: 0.5, value: typed[i] ?? 0, autocomplete: 'off', 'aria-label': `Developer ${i + 1} days off` }),
+    )));
+    update();
+  };
+  teamInput.addEventListener('input', syncPeople);
+  form.addEventListener('input', (e) => { if (e.target !== teamInput) update(); });
+  syncPeople();
 }
 
 // ---------- Epic ----------
@@ -751,7 +850,7 @@ function sprintHeader(sprint) {
       current && h('span', { class: 'tag' }, 'Current'),
     ),
     h('div', { class: 'dates' }, `${fmtDate(sprint.start)} – ${fmtDate(sprint.end, true)}`),
-    h('label', { class: 'capacity' },
+    h('div', { class: 'capacity-row' }, h('label', { class: 'capacity' },
       'Capacity',
       h('input', {
         type: 'number',
@@ -766,7 +865,12 @@ function sprintHeader(sprint) {
         },
       }),
       'pts',
-    ),
+    ), h('button', {
+      type: 'button',
+      class: 'link calc',
+      title: 'Work out the capacity from the team size and days off',
+      onClick: () => capacityCalculator(sprint),
+    }, 'Calculate')),
     loadBlock(state.stories.filter((s) => s.sprintId === sprint.id), sprint.capacity),
   );
 }

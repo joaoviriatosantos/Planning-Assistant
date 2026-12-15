@@ -175,6 +175,12 @@ button.link:hover { color: var(--accent); background: none; text-decoration: und
   color: #fff;
   white-space: nowrap;
 }
+.capacity-row { display: flex; align-items: center; gap: 10px; }
+button.link.calc { font-size: 12px; font-weight: 500; color: var(--accent); }
+.calc-intro { margin: 0; color: var(--muted); font-size: 13px; }
+.calc-result { margin: 0; font-weight: 600; }
+.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; max-height: 240px; overflow-y: auto; }
+.person { display: flex; flex-direction: column; gap: 2px; font-weight: 400; font-size: 12px; color: var(--muted); }
 .capacity { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .capacity input {
   width: 56px;
