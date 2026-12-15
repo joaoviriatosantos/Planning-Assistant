@@ -6,7 +6,7 @@ A lightweight sprint planning board for teams that work across several products.
 
 No install or build step. Open `index.html` in a browser (double-click it, or `open index.html` on macOS).
 
-Plans are saved automatically in your browser's local storage.
+Plans are saved automatically in your browser's local storage. To share the plan with someone else, keep it in a file in the repository (see "Sharing the plan through the repository" below).
 
 ## How it works
 
@@ -21,3 +21,23 @@ The board assumes one team working across several products (a new board starts w
 - **Topics** (rows): a theme of work, such as a Jira epic or a group of related tasks. Ordered by priority, most urgent at the top. Reorder by dragging the `⋮⋮` handle or using ▲ ▼ (in a product view this moves the topic relative to that product's other topics). A topic can span several products (tick them all); shared topics show every product badge and a multi-colour stripe, and appear in each of those product views with only that product's stories. Click `+ topic` at the bottom of the topic list to add a new one there; no product is ticked to start with, so tick at least one. Optionally add a Jira key (e.g. `ABC-123`) or a full link; set the Jira base URL in **Settings** so keys become clickable links.
 - **Stories** (cards): short name + story points. Every story is planned in a sprint. Drag cards between sprints and topics (a story keeps its product if the topic it's dropped on covers it, otherwise it takes the topic's first product; in the story form, pick the product under the topic). Stories without a topic go in the last row, the one with the `+ topic` button. Hover over a cell and click `+ story` to add one there; click a card to edit or delete it.
 - **Backup / share**: `Export` downloads all plans as JSON; `Import` restores them.
+
+## Sharing the plan through the repository
+
+The plan can live in a file, `plan.json`, in the repository folder, so whoever has access to the repository works on the same plan, one person at a time. Nothing is stored online other than in the repository itself. This needs **Chrome or Edge** (the `Link plan file` button doesn't appear in other browsers).
+
+**The first time**, on each computer:
+1. Get the latest version of the repository (`git pull`) and open `index.html` in Chrome or Edge.
+2. Click `Link plan file` in the toolbar:
+   - If `plan.json` is already in the repository folder, click `Open file` and pick it. The board loads it.
+   - If not (the very first time anyone does this), click `Create new file` and save it as `plan.json` in the repository folder. Your current board is saved into it.
+3. Allow the browser to edit the file when it asks.
+
+From then on the button shows `✓ plan.json`, and every change on the board is saved to the file straight away.
+
+**Every time you work on the plan:**
+1. Before you start, `git pull` to get the other person's changes.
+2. Open the board. If the button says `Open plan.json`, click it and allow access (browsers ask again on each visit). The board loads the latest file. If the board is already open, it picks up the pulled file as soon as you come back to its window.
+3. When you finish, commit and push the file: `git add plan.json`, `git commit -m "Update plan"`, `git push`.
+
+If both the file and the board in your browser changed since they were last in sync (for example, you edited before clicking `Open plan.json`), the board asks which one to keep. Click `✓ plan.json` to unlink the file or link a different one. If two people edit at the same time and both push, git reports a conflict on `plan.json`; avoid that by always pulling first and pushing when you finish.

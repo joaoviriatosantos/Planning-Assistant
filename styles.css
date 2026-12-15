@@ -47,6 +47,8 @@ button.danger { color: var(--danger); }
 button.danger:hover { background: var(--danger-soft); }
 button.ghost { border-color: transparent; background: transparent; }
 button.ghost:hover { background: #eaeef2; }
+button.attention { border-color: var(--warn); background: var(--current); }
+button.attention:hover { background: #fff1a8; }
 button.link {
   border: 0;
   padding: 0;
@@ -332,5 +334,6 @@ dialog::backdrop { background: rgba(31,35,40,.4); }
 .checks { display: flex; flex-wrap: wrap; gap: 8px 16px; font-weight: 400; }
 .checks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .form-error { color: var(--danger); margin: 0; min-height: 1em; font-size: 13px; }
-.form-actions { display: flex; gap: 8px; }
+.form-text { margin: 0; font-size: 13px; line-height: 1.45; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .form-actions .spacer { flex: 1; }

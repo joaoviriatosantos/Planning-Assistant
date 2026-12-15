@@ -17,7 +17,7 @@ Then make sure you have the newest work. New sessions start from `main`. A previ
 
 Finally, check the handover is current, and **if it isn't, ask the user to run `/handover` before starting new work**:
 
-- Run `git log --oneline $(git log -1 --format=%H -- HANDOVER.md)..HEAD -- . ':!HANDOVER.md'`. Any commit listed changed the repo after the last handover.
+- Run `git log --oneline $(git log -1 --format=%H -- HANDOVER.md)..HEAD -- . ':!HANDOVER.md' ':!plan.json'`. Any commit listed changed the repo after the last handover (commits that only update `plan.json` are the team's plan data and don't count).
 - Also compare the `HANDOVER.md` header and "Where the code is" with git: branch, pushed and merged status.
 - If either is out of date, tell the user in one or two lines what's missing (e.g. "3 commits since the last handover" or "it says not merged, but it is"). Ask them to run `/handover` in the previous session if it's still open, since that session knows the most; otherwise run it here. If they decline, carry on and trust git.
 - If it's current, don't mention it.
@@ -37,7 +37,8 @@ Each file has one job; don't duplicate content between them.
 
 ## Rules for changes
 
-- **Never break saved plans.** Users' plans live only in browser storage and exported JSON files. Any change to the data shape must be upgraded in `normalizeState()` (see "Data model" in `STRUCTURE.md`), and the invariants listed there must keep holding.
+- **Never break saved plans.** Users' plans live in browser storage, exported JSON files and `plan.json`. Any change to the data shape must be upgraded in `normalizeState()` (see "Data model" in `STRUCTURE.md`), and the invariants listed there must keep holding.
+- **`plan.json` is the team's live plan, not code.** Never edit, reformat, delete or commit it from a session; it changes only through the app and the users' own commits. Tests must never link to or write it.
 - **Don't reverse a decision** marked "(decision)" in `STRUCTURE.md` without asking the user first.
 - **Keep it dependency-free**: no build step, framework or `package.json` in the repo; the app must keep working by opening `index.html` directly.
 - Follow the existing patterns in `app.js` (`h()`, `openForm()`, `commit()`); see "How the code works" in `STRUCTURE.md`.
@@ -53,6 +54,7 @@ There is no test suite. Validate every change like this:
    ```
    Launch with `executablePath` set to the installed Chrome (on macOS: `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`) and open `file://<repo>/index.html`. Seed or inspect `localStorage['planning-assistant:v2']` with `page.evaluate`, accept `confirm()` dialogs via `page.on('dialog', d => d.accept())`, fail on any `pageerror` or console error, and take a screenshot to check the layout. Delete the temp folder afterwards.
 3. Always include a run that loads data saved in the previous format, to prove migration still works.
+4. For the plan file, the browser's file pickers can't be automated. Serve the repo on localhost (`python3 -m http.server 8765` from the repo, stop it afterwards), and in `page.evaluateOnNewDocument` replace `showOpenFilePicker` / `showSaveFilePicker` with functions returning a handle from the browser's private storage (`(await navigator.storage.getDirectory()).getFileHandle('plan.json', { create: true })`), and stub `FileSystemHandle.prototype.queryPermission` / `requestPermission`. Simulate a `git pull` by writing to that handle, then `window.dispatchEvent(new Event('focus'))`. Private storage doesn't work on `file://`.
 
 ## Git
 

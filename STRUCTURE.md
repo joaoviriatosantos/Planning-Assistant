@@ -19,7 +19,8 @@ Each feature lists how it behaves and where it lives in `app.js`. The behaviours
 - **Topics** (`epicForm`, `epicCell`, `placeEpic`): what Jira calls epics are called **topics** in the UI (decision). Rows in one global priority order, reordered by drag (`⋮⋮`) or ▲ ▼. Besides `+ Topic` in the toolbar, a `+ topic` button in place of the "No topic" label (the last row) opens the same form (decision); the form starts with no product ticked, in every view (decision), and saving needs at least one. New topics go to the bottom of the list. A topic can belong to several products (multi-colour stripe, a badge per product). Optional Jira key or URL, turned into a link with the Jira base URL from Settings (`epicLink`). Topics don't show point totals (decision).
 - **Stories** (`storyForm`, `storyCard`, `storyCell`, `moveStory`): cards with a short name and points. Every story is in a sprint: there is no backlog (decision). Dragging onto another topic keeps the story's product if that topic has it, otherwise it takes the topic's first product (`productFor`). Stories without a topic sit in the last row, labelled with the `+ topic` button.
 - **Settings** (`settingsForm`): the Jira base URL.
-- **Export / Import** (`exportData`, `importData`): the whole plan as JSON; import replaces everything after a confirmation.
+- **Export / Import** (`exportData`, `importData`): the whole plan as JSON (`serializePlan` / `parsePlan`); import replaces everything after a confirmation.
+- **Plan file** (`planFile`, `planFileClicked`, `syncPlanFile`, `savePlanFile`, `checkPlanFile`): the plan can be linked to a JSON file, meant to be `plan.json` in the repository, so it's shared through git rather than an online database (decision). Uses the File System Access API, so only Chrome and Edge; the toolbar button is hidden elsewhere. The file handle is kept in IndexedDB (`planning-assistant` database, `handles` store) and the browser asks for access again on each visit (button `Open plan.json`, highlighted). While connected (`✓ plan.json`), every `commit()` also writes the file, in the export format. `PLAN_FILE_SYNC_KEY` in localStorage keeps the file text and the board as they were when last in sync: on connecting, or when the file's `lastModified` changes (checked when the window regains focus and before each write), whichever side changed wins; if both did, `choose()` asks which to keep. An unreadable file is never overwritten (button `⚠ plan.json`). The board still saves to localStorage as before.
 - **Demo data** (`loadDemo`): offered on the empty board; four sprints of sample topics and stories across the three default products (re-adds any of them that were deleted).
 
 ## Files
@@ -27,22 +28,23 @@ Each feature lists how it behaves and where it lives in `app.js`. The behaviours
 No build step, no dependencies, no framework. `index.html` is opened directly in a browser (`file://`).
 
 - `index.html`: static shell: toolbar (icon and name, product tabs in `#products`, action buttons), `#board`, the `#empty` state, and one `<dialog>` reused by every form.
-- `app.js`: all logic in one file, in `// ---------- Section ----------` blocks: State, Helpers, Dialog/forms, Product, Sprint, Capacity calculator, Epic (topic), Story, Drag and drop, Rendering, Settings/import/export/demo, Wire up.
+- `app.js`: all logic in one file, in `// ---------- Section ----------` blocks: State, Helpers, Dialog/forms, Product, Sprint, Capacity calculator, Epic (topic), Story, Drag and drop, Rendering, Settings/import/export/demo, Plan file, Wire up.
 - `styles.css`: all styling, using CSS custom properties. Product colours are not in here (see below).
 - `icon.svg`: the app icon, used as the browser-tab icon and in the toolbar next to the name.
+- `plan.json` (once created by a user): the team's shared plan, written by the app through the plan file link. It's user data, not code.
 
 ## How the code works
 
-- **Rendering is "rebuild everything"**: change `state`, then call `commit()` (enforces invariants, saves to localStorage, re-renders) or `render()` for view-only changes.
+- **Rendering is "rebuild everything"**: change `state`, then call `commit()` (enforces invariants, saves to localStorage and the linked plan file, re-renders) or `render()` for view-only changes.
 - **DOM** is built with the `h(tag, props, ...children)` helper (`onX` props become listeners, `dataset` and `class` are supported, `null`/`false` children are skipped).
-- **Forms** go through `openForm({ title, fields, onSave, onDelete, deleteConfirm })`. Field types: text, number, date, url, color, `select` (options may have a `group`) and `checks` (checkbox list). `onSave` returns an error string to keep the dialog open, or nothing to save and close.
+- **Forms** go through `openForm({ title, fields, onSave, onDelete, deleteConfirm })`. Field types: text, number, date, url, color, `select` (options may have a `group`) and `checks` (checkbox list). `onSave` returns an error string to keep the dialog open, or nothing to save and close. For a message with a choice of buttons, use `choose({ title, text, choices })`, which resolves with the clicked button's value (or null if dismissed).
 - **Drag and drop** uses native HTML5 events; the `drag` variable holds `{ type: 'story' | 'epic', id }` while dragging.
 - **Product colours are generated CSS**: `renderProductStyles()` writes `[data-product="<id>"] { --product; --product-soft }` into `<style id="product-colours">`. Put `data-product` on an element and use `var(--product)` / `var(--product-soft)` in CSS.
 - **Dates** are ISO `YYYY-MM-DD` strings in local time, handled with `parseISO` / `toISO` / `addDays` (never `new Date('YYYY-MM-DD')`, which parses as UTC).
 
 ## Data model
 
-Saved in `localStorage` under `planning-assistant:v2` (`planning-assistant:v1` is a legacy key still read and migrated by `migrateV1`). Export files are the same JSON plus a `version` field (currently 3). `normalizeState()` runs on load and on import, and upgrades older shapes.
+Saved in `localStorage` under `planning-assistant:v2` (`planning-assistant:v1` is a legacy key still read and migrated by `migrateV1`). Export files and `plan.json` are the same JSON plus a `version` field (currently 3). `normalizeState()` runs on load, on import and when the plan file is loaded, and upgrades older shapes.
 
 ```
 { jiraBaseUrl, products: [{ id, name, color }], sprints: [{ id, name, start, end, capacity, capacityCalc? }],
