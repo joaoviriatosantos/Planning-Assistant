@@ -35,6 +35,8 @@ The plan can live in a file, `plan.json`, in the repository folder, so whoever h
 
 From then on the button shows `✓ plan.json`, and every change on the board is saved to the file straight away.
 
+While writing, the button shows `Saving…`. Once the file has been saved successfully, a green line travels once around the button and `✓ Saved` appears briefly, then returns to `✓ plan.json`. Hover over it to see the last save time. With reduced motion enabled, the green confirmation appears without animation. This confirms a save **on your computer**, not a push to GitHub; if saving fails, the button shows a warning instead.
+
 **Every time you work on the plan:**
 1. Before you start, `git pull` to get the other person's changes.
 2. Open the board. If the button says `Open plan.json`, click it and allow access (browsers ask again on each visit). The board loads the latest file. If the board is already open, it picks up the pulled file as soon as you come back to its window.

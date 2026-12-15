@@ -1185,8 +1185,18 @@ const planFile = {
   connected: false,
   error: '',
   lastModified: 0,
+  saving: false,
+  savedAt: 0,
+  savedTimer: null,
   queue: Promise.resolve(),
 };
+
+function clearPlanFileFeedback() {
+  clearTimeout(planFile.savedTimer);
+  planFile.savedTimer = null;
+  planFile.savedAt = 0;
+  planFile.saving = false;
+}
 
 function handleStore(mode, op) {
   return new Promise((resolve, reject) => {
@@ -1229,6 +1239,7 @@ function choose({ title, text, choices }) {
 }
 
 async function setPlanFile(handle) {
+  clearPlanFileFeedback();
   planFile.handle = handle;
   planFile.connected = false;
   planFile.error = '';
@@ -1240,6 +1251,7 @@ async function setPlanFile(handle) {
 }
 
 function planFileFailed(err) {
+  clearPlanFileFeedback();
   planFile.connected = false;
   planFile.error = err.name === 'NotFoundError' ? 'the file was moved or deleted.' : err.message;
   renderPlanFile();
@@ -1252,12 +1264,22 @@ function queuePlanFile(task) {
 }
 
 async function writePlanFile() {
+  clearPlanFileFeedback();
+  planFile.saving = true;
+  renderPlanFile();
   const text = serializePlan(state);
   const writable = await planFile.handle.createWritable();
   await writable.write(text);
   await writable.close();
   planFile.lastModified = (await planFile.handle.getFile()).lastModified;
   writeSync(text, text);
+  planFile.saving = false;
+  planFile.savedAt = Date.now();
+  planFile.savedTimer = setTimeout(() => {
+    planFile.savedTimer = null;
+    renderPlanFile();
+  }, 2400);
+  renderPlanFile();
 }
 
 // Whichever side changed since they were last in sync wins; if both did (or they never were), the user picks.
@@ -1291,6 +1313,7 @@ async function syncPlanFile(file) {
     useFile = choice === 'file';
   }
   if (useFile) {
+    clearPlanFileFeedback();
     state = normalizeState(data);
     save();
     writeSync(text, serializePlan(state));
@@ -1389,12 +1412,20 @@ function renderPlanFile() {
   const button = document.getElementById('plan-file');
   button.hidden = !planFile.supported;
   const name = planFile.handle?.name;
+  const saving = planFile.connected && planFile.saving;
+  const saved = planFile.connected && planFile.savedTimer !== null;
+  const savedTime = planFile.savedAt ? new Date(planFile.savedAt).toLocaleTimeString() : '';
   const [label, title] = !name ? ['Link plan file', 'Keep the board in a JSON file, such as plan.json in the repository']
-    : planFile.connected ? [`✓ ${name}`, `Every change is saved to ${name}`]
+    : saving ? ['Saving…', `Saving to ${name} on this computer`]
+      : planFile.connected ? [saved ? '✓ Saved' : `✓ ${name}`, savedTime
+        ? `Last saved to ${name} at ${savedTime} on this computer. Commit and push to share on GitHub.`
+        : `Every change is saved to ${name} on this computer. Commit and push to share on GitHub.`]
       : planFile.error ? [`⚠ ${name}`, `Could not use ${name}: ${planFile.error}`]
         : [`Open ${name}`, `Click to let the browser use ${name} again`];
-  button.textContent = label;
+  const labelElement = button.querySelector('.plan-file-label');
+  if (labelElement.textContent !== label) labelElement.textContent = label;
   button.title = title;
+  button.dataset.saveState = saving ? 'saving' : saved ? 'saved' : 'idle';
   button.classList.toggle('attention', Boolean(name) && !planFile.connected);
 }
 

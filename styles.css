@@ -49,6 +49,52 @@ button.ghost { border-color: transparent; background: transparent; }
 button.ghost:hover { background: #eaeef2; }
 button.attention { border-color: var(--warn); background: var(--current); }
 button.attention:hover { background: #fff1a8; }
+.plan-file { position: relative; min-width: 130px; }
+.save-outline {
+  position: absolute;
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0;
+}
+.save-outline rect {
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 2;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+button.plan-file[data-save-state="saved"] {
+  color: var(--ok);
+  background: #f0fff4;
+  border-color: #b4dfbe;
+}
+.plan-file[data-save-state="saved"] .save-outline {
+  animation: save-outline-fade .4s 1.25s both;
+}
+.plan-file[data-save-state="saved"] .save-outline rect {
+  animation: save-outline-trace 1s ease-in-out both;
+}
+@keyframes save-outline-trace {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes save-outline-fade {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-file[data-save-state="saved"] .save-outline {
+    animation: none;
+    opacity: 1;
+  }
+  .plan-file[data-save-state="saved"] .save-outline rect {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
 button.link {
   border: 0;
   padding: 0;
