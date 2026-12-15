@@ -241,14 +241,15 @@ function openForm({ title, fields, onSave, onDelete, deleteLabel = 'Delete', del
 
 const productOptions = () => PRODUCTS.map((p) => ({ value: p, label: p }));
 
-// Epic select values are an epic id, or "none:<PRODUCT>" for a story without an epic.
+// Topics are stored as `epics` (and stories' `epicId`) to keep saved plans and exports compatible.
+// Topic select values are a topic id, or "none:<PRODUCT>" for a story without a topic.
 function epicOptions() {
   const products = view === ALL ? PRODUCTS : [view];
   return products.flatMap((product) => [
     ...state.epics
       .filter((e) => e.product === product)
       .map((e) => ({ value: e.id, label: e.name, group: product })),
-    { value: `none:${product}`, label: 'No epic', group: product },
+    { value: `none:${product}`, label: 'No topic', group: product },
   ]);
 }
 
@@ -336,13 +337,13 @@ function sprintForm(sprint) {
 
 function epicForm(epic) {
   openForm({
-    title: epic ? 'Edit epic' : 'New epic',
+    title: epic ? 'Edit topic' : 'New topic',
     fields: [
-      { name: 'name', label: 'Epic name', value: epic?.name, required: true },
+      { name: 'name', label: 'Topic name', value: epic?.name, required: true },
       { name: 'product', label: 'Product', type: 'select', options: productOptions(), value: epic?.product ?? (view === ALL ? PRODUCTS[0] : view) },
       {
         name: 'jira',
-        label: 'Jira key or link',
+        label: 'Jira key or link (optional)',
         value: epic?.jira,
         placeholder: 'GBS-123 or https://…/browse/GBS-123',
         hint: state.jiraBaseUrl ? null : 'Tip: set the Jira base URL in Settings to link by key only.',
@@ -361,7 +362,7 @@ function epicForm(epic) {
       state.epics = state.epics.filter((e) => e.id !== epic.id);
       state.stories.forEach((s) => { if (s.epicId === epic.id) s.epicId = null; });
     }),
-    deleteConfirm: epic && `Delete epic "${epic.name}"? Its stories move to "No epic".`,
+    deleteConfirm: epic && `Delete topic "${epic.name}"? Its stories move to "No topic".`,
   });
 }
 
@@ -393,7 +394,7 @@ function storyForm(story, defaults = {}) {
       { name: 'points', label: 'Story points', type: 'number', min: 0, step: 'any', value: story?.points ?? '' },
       {
         name: 'epic',
-        label: 'Epic',
+        label: 'Topic',
         type: 'select',
         options: epicOptions(),
         value: story ? epicValue(story.epicId, story.product) : epicValue(defaults.epicId, defaultProduct),
@@ -550,7 +551,7 @@ function epicCell(epic, index, visible) {
     return h('div', { class: 'epic no-epic' },
       h('span', { class: 'handle' }),
       h('span', {}),
-      h('span', {}, 'No epic'),
+      h('span', {}, 'No topic'),
     );
   }
 
@@ -578,7 +579,7 @@ function epicCell(epic, index, visible) {
   },
     h('span', { class: 'handle', title: 'Drag to reprioritise' }, '⋮⋮'),
     h('span', { class: 'rank', title: 'Priority' }, index + 1),
-    h('button', { type: 'button', class: 'link', title: 'Edit epic', onClick: () => epicForm(epic) }, epic.name),
+    h('button', { type: 'button', class: 'link', title: 'Edit topic', onClick: () => epicForm(epic) }, epic.name),
     h('div', { class: 'meta' },
       view === ALL && productBadge(epic.product),
       link
@@ -676,7 +677,7 @@ function renderBoard() {
   const cells = [
     h('div', { class: 'head corner' },
       h('div', {},
-        h('div', { class: 'title' }, view === ALL ? 'All epics' : `${view} epics`),
+        h('div', { class: 'title' }, view === ALL ? 'All topics' : `${view} topics`),
         h('div', { class: 'hint' }, 'By priority · drag ⋮⋮ to reorder'),
       ),
     ),
@@ -711,7 +712,7 @@ function settingsForm() {
         type: 'url',
         value: state.jiraBaseUrl,
         placeholder: 'https://yourcompany.atlassian.net',
-        hint: 'Used to turn epic keys like GBS-123 into links.',
+        hint: 'Used to turn Jira keys like GBS-123 into links.',
       },
     ],
     onSave: (d) => {
