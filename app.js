@@ -1,0 +1,751 @@
+'use strict';
+
+const STORAGE_KEY = 'planning-assistant:v2';
+const LEGACY_STORAGE_KEY = 'planning-assistant:v1';
+const PRODUCTS = ['GBS', 'GBM', 'TTS'];
+const ALL = 'ALL';
+
+// ---------- State ----------
+// One team, one set of sprints (with team capacity). Epics belong to a product and are
+// kept in a single global priority order; stories follow their epic's product.
+
+function emptyState() {
+  return { jiraBaseUrl: '', sprints: [], epics: [], stories: [] };
+}
+
+// v1 stored separate sprints/epics/stories per product. Sprints with identical dates are merged.
+function migrateV1(old) {
+  const s = emptyState();
+  const sprintByDates = new Map();
+  for (const product of PRODUCTS) {
+    const p = old.products?.[product];
+    if (!p) continue;
+    if (!s.jiraBaseUrl && p.jiraBaseUrl) s.jiraBaseUrl = p.jiraBaseUrl;
+    const sprintIds = new Map();
+    for (const sprint of p.sprints || []) {
+      const key = `${sprint.start}|${sprint.end}`;
+      if (!sprintByDates.has(key)) {
+        sprintByDates.set(key, sprint.id);
+        s.sprints.push({ ...sprint });
+      }
+      sprintIds.set(sprint.id, sprintByDates.get(key));
+    }
+    s.epics.push(...(p.epics || []).map((e) => ({ ...e, product })));
+    s.stories.push(...(p.stories || []).map((st) => ({
+      ...st,
+      product,
+      sprintId: (st.sprintId && sprintIds.get(st.sprintId)) || null,
+    })));
+  }
+  return s;
+}
+
+function normalizeState(raw) {
+  if (raw && raw.products && !raw.sprints) raw = migrateV1(raw);
+  const s = { ...emptyState(), ...(raw || {}) };
+  for (const k of ['sprints', 'epics', 'stories']) if (!Array.isArray(s[k])) s[k] = [];
+  s.epics.forEach((e) => { if (!PRODUCTS.includes(e.product)) e.product = PRODUCTS[0]; });
+  s.stories.forEach((st) => {
+    const epic = s.epics.find((e) => e.id === st.epicId);
+    if (epic) st.product = epic.product;
+    else {
+      st.epicId = null;
+      if (!PRODUCTS.includes(st.product)) st.product = PRODUCTS[0];
+    }
+  });
+  return { jiraBaseUrl: s.jiraBaseUrl, sprints: s.sprints, epics: s.epics, stories: s.stories };
+}
+
+function loadState() {
+  for (const key of [STORAGE_KEY, LEGACY_STORAGE_KEY]) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(key));
+      if (raw) return normalizeState(raw);
+    } catch { /* try the next key */ }
+  }
+  return emptyState();
+}
+
+let state = loadState();
+let view = ALL; // ALL or a product code; the board always opens on the combined view
+
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function commit() {
+  save();
+  render();
+}
+
+const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
+
+const inView = (item) => view === ALL || item.product === view;
+const visibleEpics = () => state.epics.filter(inView);
+const epicById = (id) => state.epics.find((e) => e.id === id);
+
+// ---------- Helpers ----------
+
+function h(tag, props, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (k === 'class') el.className = v;
+    else if (k === 'dataset') Object.assign(el.dataset, v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat()) {
+    if (c != null && c !== false) el.append(c instanceof Node ? c : String(c));
+  }
+  return el;
+}
+
+const parseISO = (iso) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+const toISO = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const addDays = (iso, n) => {
+  const d = parseISO(iso);
+  d.setDate(d.getDate() + n);
+  return toISO(d);
+};
+const fmtDate = (iso, withYear) =>
+  parseISO(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: withYear ? 'numeric' : undefined });
+const todayISO = () => toISO(new Date());
+
+function nextMondayISO() {
+  const d = new Date();
+  d.setDate(d.getDate() + (((8 - d.getDay()) % 7) || 7));
+  return toISO(d);
+}
+
+const sortedSprints = () => [...state.sprints].sort((a, b) => a.start.localeCompare(b.start));
+const sumPoints = (stories) => stories.reduce((t, s) => t + (Number(s.points) || 0), 0);
+const fmtPoints = (n) => (Number.isInteger(n) ? n : n.toFixed(1));
+
+function isCurrent(sprint) {
+  const t = todayISO();
+  return sprint.start <= t && t <= sprint.end;
+}
+
+const productBadge = (product) => h('span', { class: 'badge', dataset: { product } }, product);
+
+const JIRA_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
+
+function epicLink(epic) {
+  const ref = (epic.jira || '').trim();
+  if (/^https?:\/\//i.test(ref)) return ref;
+  const base = (state.jiraBaseUrl || '').trim().replace(/\/+$/, '');
+  if (JIRA_KEY.test(ref) && /^https?:\/\//i.test(base)) return `${base}/browse/${ref}`;
+  return null;
+}
+
+function epicLinkLabel(epic) {
+  const ref = (epic.jira || '').trim();
+  if (JIRA_KEY.test(ref)) return ref;
+  const m = ref.match(/\/browse\/([A-Z][A-Z0-9_]+-\d+)/);
+  return m ? m[1] : 'Jira';
+}
+
+// ---------- Dialog / forms ----------
+
+const dialog = document.getElementById('dialog');
+
+function selectInput(f) {
+  const option = (o) => h('option', { value: o.value, selected: o.value === f.value }, o.label);
+  const groups = [...new Set(f.options.map((o) => o.group).filter(Boolean))];
+  const children = groups.length
+    ? groups.map((g) => h('optgroup', { label: g }, f.options.filter((o) => o.group === g).map(option)))
+    : f.options.map(option);
+  return h('select', { name: f.name }, children);
+}
+
+function openForm({ title, fields, onSave, onDelete, deleteLabel = 'Delete', deleteConfirm }) {
+  const error = h('p', { class: 'form-error', role: 'alert' });
+  const form = h('form', { class: 'form' },
+    h('h2', {}, title),
+    fields.map((f) => {
+      const input = f.type === 'select'
+        ? selectInput(f)
+        : h('input', {
+          name: f.name,
+          type: f.type || 'text',
+          value: f.value ?? '',
+          required: f.required,
+          min: f.min,
+          step: f.step,
+          placeholder: f.placeholder,
+          autocomplete: 'off',
+        });
+      return h('label', { class: 'field' }, h('span', {}, f.label), input, f.hint && h('small', {}, f.hint));
+    }),
+    error,
+    h('div', { class: 'form-actions' },
+      onDelete && h('button', {
+        type: 'button',
+        class: 'danger',
+        onClick: () => {
+          if (deleteConfirm && !confirm(deleteConfirm)) return;
+          onDelete();
+          dialog.close();
+          commit();
+        },
+      }, deleteLabel),
+      h('span', { class: 'spacer' }),
+      h('button', { type: 'button', onClick: () => dialog.close() }, 'Cancel'),
+      h('button', { type: 'submit', class: 'primary' }, 'Save'),
+    ),
+  );
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const err = onSave(Object.fromEntries(new FormData(form)));
+    if (err) {
+      error.textContent = err;
+      return;
+    }
+    dialog.close();
+    commit();
+  });
+
+  dialog.replaceChildren(form);
+  dialog.showModal();
+}
+
+const productOptions = () => PRODUCTS.map((p) => ({ value: p, label: p }));
+
+// Epic select values are an epic id, or "none:<PRODUCT>" for a story without an epic.
+function epicOptions() {
+  const products = view === ALL ? PRODUCTS : [view];
+  return products.flatMap((product) => [
+    ...state.epics
+      .filter((e) => e.product === product)
+      .map((e) => ({ value: e.id, label: e.name, group: product })),
+    { value: `none:${product}`, label: 'No epic', group: product },
+  ]);
+}
+
+function sprintOptions() {
+  return [
+    { value: '', label: 'Backlog (unplanned)' },
+    ...sortedSprints().map((s) => ({ value: s.id, label: `${s.name} (${fmtDate(s.start)} – ${fmtDate(s.end)})` })),
+  ];
+}
+
+function parsePoints(v) {
+  if (v === '' || v == null) return 0;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : NaN;
+}
+
+// ---------- Sprint ----------
+
+function sprintForm(sprint) {
+  const all = sortedSprints();
+  const last = all[all.length - 1];
+  let defaults = sprint;
+  if (!sprint) {
+    const start = last ? addDays(last.end, 1) : nextMondayISO();
+    const length = last ? Math.round((parseISO(last.end) - parseISO(last.start)) / 86400000) : 13;
+    const lastNum = last && last.name.match(/(\d+)\s*$/);
+    defaults = {
+      name: lastNum ? last.name.replace(/(\d+)\s*$/, String(Number(lastNum[1]) + 1)) : `Sprint ${all.length + 1}`,
+      start,
+      end: addDays(start, length),
+      capacity: last ? last.capacity : '',
+    };
+  }
+
+  openForm({
+    title: sprint ? 'Edit sprint' : 'New sprint',
+    fields: [
+      { name: 'name', label: 'Sprint name', value: defaults.name, required: true },
+      { name: 'start', label: 'Start date', type: 'date', value: defaults.start, required: true },
+      { name: 'end', label: 'End date', type: 'date', value: defaults.end, required: true },
+      { name: 'capacity', label: 'Team capacity (story points)', type: 'number', min: 0, step: 'any', value: defaults.capacity },
+    ],
+    onSave: (d) => {
+      if (d.end < d.start) return 'End date must be on or after the start date.';
+      const capacity = parsePoints(d.capacity);
+      if (Number.isNaN(capacity)) return 'Capacity must be a positive number.';
+      const data = { name: d.name.trim(), start: d.start, end: d.end, capacity };
+      if (sprint) Object.assign(sprint, data);
+      else state.sprints.push({ id: uid(), ...data });
+    },
+    onDelete: sprint && (() => {
+      state.sprints = state.sprints.filter((s) => s.id !== sprint.id);
+      state.stories.forEach((s) => { if (s.sprintId === sprint.id) s.sprintId = null; });
+    }),
+    deleteConfirm: sprint && `Delete "${sprint.name}"? Its stories go back to the backlog.`,
+  });
+}
+
+// ---------- Epic ----------
+
+function epicForm(epic) {
+  openForm({
+    title: epic ? 'Edit epic' : 'New epic',
+    fields: [
+      { name: 'name', label: 'Epic name', value: epic?.name, required: true },
+      { name: 'product', label: 'Product', type: 'select', options: productOptions(), value: epic?.product ?? (view === ALL ? PRODUCTS[0] : view) },
+      {
+        name: 'jira',
+        label: 'Jira key or link',
+        value: epic?.jira,
+        placeholder: 'GBS-123 or https://…/browse/GBS-123',
+        hint: state.jiraBaseUrl ? null : 'Tip: set the Jira base URL in Settings to link by key only.',
+      },
+    ],
+    onSave: (d) => {
+      const data = { name: d.name.trim(), product: d.product, jira: d.jira.trim() };
+      if (epic) {
+        Object.assign(epic, data);
+        state.stories.forEach((s) => { if (s.epicId === epic.id) s.product = epic.product; });
+      } else {
+        state.epics.push({ id: uid(), ...data });
+      }
+    },
+    onDelete: epic && (() => {
+      state.epics = state.epics.filter((e) => e.id !== epic.id);
+      state.stories.forEach((s) => { if (s.epicId === epic.id) s.epicId = null; });
+    }),
+    deleteConfirm: epic && `Delete epic "${epic.name}"? Its stories move to "No epic".`,
+  });
+}
+
+// Reorders within the global priority list, so it works the same in filtered product views.
+function placeEpic(id, targetId, after) {
+  if (id === targetId) return;
+  const epics = state.epics;
+  const from = epics.findIndex((e) => e.id === id);
+  if (from < 0) return;
+  const [epic] = epics.splice(from, 1);
+  const to = epics.findIndex((e) => e.id === targetId);
+  epics.splice(to < 0 ? epics.length : to + (after ? 1 : 0), 0, epic);
+  commit();
+}
+
+// ---------- Story ----------
+
+function storyForm(story, defaults = {}) {
+  const epicValue = (epicId, product) => epicId || `none:${product}`;
+  const defaultProduct = defaults.product || (view === ALL ? PRODUCTS[0] : view);
+  openForm({
+    title: story ? 'Edit story' : 'New story',
+    fields: [
+      { name: 'title', label: 'Short name', value: story?.title, required: true },
+      { name: 'points', label: 'Story points', type: 'number', min: 0, step: 'any', value: story?.points ?? '' },
+      {
+        name: 'epic',
+        label: 'Epic',
+        type: 'select',
+        options: epicOptions(),
+        value: story ? epicValue(story.epicId, story.product) : epicValue(defaults.epicId, defaultProduct),
+      },
+      { name: 'sprintId', label: 'Sprint', type: 'select', options: sprintOptions(), value: story ? story.sprintId ?? '' : defaults.sprintId ?? '' },
+    ],
+    onSave: (d) => {
+      const points = parsePoints(d.points);
+      if (Number.isNaN(points)) return 'Story points must be a positive number.';
+      const epic = epicById(d.epic);
+      const data = {
+        title: d.title.trim(),
+        points,
+        epicId: epic ? epic.id : null,
+        product: epic ? epic.product : d.epic.replace(/^none:/, ''),
+        sprintId: d.sprintId || null,
+      };
+      if (story) Object.assign(story, data);
+      else state.stories.push({ id: uid(), ...data });
+    },
+    onDelete: story && (() => {
+      state.stories = state.stories.filter((s) => s.id !== story.id);
+    }),
+    deleteConfirm: story && `Delete story "${story.title}"?`,
+  });
+}
+
+function moveStory(id, epicId, sprintId, beforeId) {
+  const stories = state.stories;
+  const from = stories.findIndex((s) => s.id === id);
+  if (from < 0) return;
+  const [story] = stories.splice(from, 1);
+  story.epicId = epicId;
+  story.sprintId = sprintId;
+  if (epicId) story.product = epicById(epicId).product;
+  else if (view !== ALL) story.product = view;
+  const at = beforeId ? stories.findIndex((s) => s.id === beforeId) : -1;
+  if (at < 0) stories.push(story);
+  else stories.splice(at, 0, story);
+  commit();
+}
+
+// ---------- Drag and drop ----------
+
+let drag = null; // { type: 'story' | 'epic', id }
+
+function clearDropMarkers() {
+  document.querySelectorAll('.drop-target, .drop-before, .drop-after')
+    .forEach((el) => el.classList.remove('drop-target', 'drop-before', 'drop-after'));
+}
+
+function startDrag(e, type, id, el) {
+  drag = { type, id };
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', `${type}:${id}`);
+  requestAnimationFrame(() => el.classList.add('dragging'));
+}
+
+function endDrag(el) {
+  drag = null;
+  el.classList.remove('dragging');
+  clearDropMarkers();
+}
+
+function cardBeforeId(cell, y) {
+  for (const card of cell.querySelectorAll('.card:not(.dragging)')) {
+    const r = card.getBoundingClientRect();
+    if (y < r.top + r.height / 2) return card.dataset.id;
+  }
+  return null;
+}
+
+// ---------- Rendering ----------
+
+function renderViews() {
+  const nav = document.getElementById('products');
+  nav.replaceChildren(...[ALL, ...PRODUCTS].map((v) => h('button', {
+    type: 'button',
+    'aria-pressed': String(v === view),
+    dataset: v === ALL ? {} : { product: v },
+    onClick: () => {
+      view = v;
+      render();
+    },
+  }, v !== ALL && h('span', { class: 'dot' }), v === ALL ? 'All products' : v)));
+  document.title = `${view === ALL ? 'All products' : view} · Planning Assistant`;
+}
+
+function loadBlock(sprintStories, capacity) {
+  const used = sumPoints(sprintStories);
+  const byProduct = PRODUCTS
+    .map((product) => ({ product, pts: sumPoints(sprintStories.filter((s) => s.product === product)) }))
+    .filter((x) => x.pts > 0);
+  const scale = Math.max(capacity || 0, used) || 1;
+  const pct = capacity ? used / capacity : 0;
+  const cls = capacity && pct > 1 ? 'over' : capacity && pct >= 0.85 ? 'near' : '';
+  const summary = capacity
+    ? [`${fmtPoints(used)} / ${fmtPoints(capacity)} pts · `,
+      used <= capacity ? `${fmtPoints(capacity - used)} free` : `${fmtPoints(used - capacity)} over`]
+    : [`${fmtPoints(used)} pts planned · no capacity set`];
+
+  // The bar is always team load; segments show each product's share.
+  return h('div', { class: `load ${cls}` },
+    summary,
+    h('div', { class: 'bar', title: byProduct.map((x) => `${x.product}: ${fmtPoints(x.pts)} pts`).join('\n') },
+      byProduct.map((x) => h('span', {
+        dataset: { product: x.product },
+        class: view === ALL || x.product === view ? '' : 'faded',
+        style: `width:${(x.pts / scale) * 100}%`,
+      })),
+    ),
+    byProduct.length > 0 && h('div', { class: 'breakdown' },
+      byProduct.map((x) => h('span', { class: view !== ALL && x.product !== view ? 'faded' : '' },
+        h('span', { class: 'dot', dataset: { product: x.product } }), `${x.product} ${fmtPoints(x.pts)}`))),
+  );
+}
+
+function sprintHeader(sprint) {
+  const current = isCurrent(sprint);
+  return h('div', { class: `head sprint-head${current ? ' current' : ''}` },
+    h('div', { class: 'name-row' },
+      h('button', { type: 'button', class: 'link', title: 'Edit sprint', onClick: () => sprintForm(sprint) }, sprint.name),
+      current && h('span', { class: 'tag' }, 'Current'),
+    ),
+    h('div', { class: 'dates' }, `${fmtDate(sprint.start)} – ${fmtDate(sprint.end, true)}`),
+    h('label', { class: 'capacity' },
+      'Capacity',
+      h('input', {
+        type: 'number',
+        min: 0,
+        step: 'any',
+        value: sprint.capacity ?? '',
+        'aria-label': `Team capacity for ${sprint.name}`,
+        onChange: (e) => {
+          const v = parsePoints(e.target.value);
+          if (!Number.isNaN(v)) sprint.capacity = v;
+          commit();
+        },
+      }),
+      'pts',
+    ),
+    loadBlock(state.stories.filter((s) => s.sprintId === sprint.id), sprint.capacity),
+  );
+}
+
+function epicCell(epic, index, visible) {
+  if (!epic) {
+    return h('div', { class: 'epic no-epic' },
+      h('span', { class: 'handle' }),
+      h('span', {}),
+      h('span', {}, 'No epic'),
+    );
+  }
+
+  const link = epicLink(epic);
+  const el = h('div', {
+    class: 'epic',
+    draggable: 'true',
+    dataset: { id: epic.id, product: epic.product },
+    onDragstart: (e) => startDrag(e, 'epic', epic.id, el),
+    onDragend: () => endDrag(el),
+    onDragover: (e) => {
+      if (drag?.type !== 'epic' || drag.id === epic.id) return;
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      const before = e.clientY < r.top + r.height / 2;
+      el.classList.toggle('drop-before', before);
+      el.classList.toggle('drop-after', !before);
+    },
+    onDragleave: () => el.classList.remove('drop-before', 'drop-after'),
+    onDrop: (e) => {
+      if (drag?.type !== 'epic') return;
+      e.preventDefault();
+      placeEpic(drag.id, epic.id, el.classList.contains('drop-after'));
+    },
+  },
+    h('span', { class: 'handle', title: 'Drag to reprioritise' }, '⋮⋮'),
+    h('span', { class: 'rank', title: 'Priority' }, index + 1),
+    h('button', { type: 'button', class: 'link', title: 'Edit epic', onClick: () => epicForm(epic) }, epic.name),
+    h('div', { class: 'meta' },
+      view === ALL && productBadge(epic.product),
+      link
+        ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer', draggable: 'false' }, `${epicLinkLabel(epic)} ↗`)
+        : epic.jira && h('span', { title: 'Set the Jira base URL in Settings to make this a link' }, epic.jira),
+      h('span', { class: 'reorder' },
+        h('button', {
+          type: 'button',
+          title: 'Move up',
+          disabled: index === 0,
+          onClick: () => placeEpic(epic.id, visible[index - 1].id, false),
+        }, '▲'),
+        h('button', {
+          type: 'button',
+          title: 'Move down',
+          disabled: index === visible.length - 1,
+          onClick: () => placeEpic(epic.id, visible[index + 1].id, true),
+        }, '▼'),
+      ),
+    ),
+  );
+  return el;
+}
+
+function storyCard(story, showProduct) {
+  const el = h('div', {
+    class: 'card',
+    draggable: 'true',
+    tabindex: '0',
+    title: `${story.product} · drag to move · click to edit`,
+    dataset: { id: story.id, product: story.product },
+    onDragstart: (e) => {
+      e.stopPropagation();
+      startDrag(e, 'story', story.id, el);
+    },
+    onDragend: () => endDrag(el),
+    onClick: () => storyForm(story),
+    onKeydown: (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        storyForm(story);
+      }
+    },
+  },
+    h('span', { class: 'title' }, story.title),
+    showProduct && productBadge(story.product),
+    h('span', { class: 'points', title: 'Story points' }, fmtPoints(Number(story.points) || 0)),
+  );
+  return el;
+}
+
+function storyCell(epic, sprint) {
+  const epicId = epic ? epic.id : null;
+  const sprintId = sprint ? sprint.id : null;
+  const stories = state.stories.filter((s) =>
+    (s.epicId || null) === epicId && (s.sprintId || null) === sprintId && inView(s));
+  const showProduct = !epic && view === ALL;
+  const cls = ['cell', sprint ? '' : 'backlog', sprint && isCurrent(sprint) ? 'current' : ''].filter(Boolean).join(' ');
+  const cell = h('div', {
+    class: cls,
+    onDragover: (e) => {
+      if (drag?.type !== 'story') return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      if (!cell.classList.contains('drop-target')) {
+        clearDropMarkers();
+        cell.classList.add('drop-target');
+      }
+    },
+    onDragleave: (e) => {
+      if (!cell.contains(e.relatedTarget)) cell.classList.remove('drop-target');
+    },
+    onDrop: (e) => {
+      if (drag?.type !== 'story') return;
+      e.preventDefault();
+      moveStory(drag.id, epicId, sprintId, cardBeforeId(cell, e.clientY));
+    },
+  },
+    stories.map((s) => storyCard(s, showProduct)),
+    h('button', {
+      type: 'button',
+      class: 'add',
+      onClick: () => storyForm(null, { epicId, sprintId, product: epic?.product }),
+    }, '+ story'),
+  );
+  return cell;
+}
+
+function renderBoard() {
+  const sprints = sortedSprints();
+  const epics = visibleEpics();
+  const board = document.getElementById('board');
+  board.style.gridTemplateColumns = `var(--epic-col) var(--col) repeat(${sprints.length}, var(--col))`;
+
+  const backlog = state.stories.filter((s) => !s.sprintId && inView(s));
+  const cells = [
+    h('div', { class: 'head corner' },
+      h('div', {},
+        h('div', { class: 'title' }, view === ALL ? 'All epics' : `${view} epics`),
+        h('div', { class: 'hint' }, 'By priority · drag ⋮⋮ to reorder'),
+      ),
+    ),
+    h('div', { class: 'head backlog-head' },
+      h('strong', {}, 'Backlog'),
+      h('div', { class: 'dates' }, 'Not planned in a sprint'),
+      h('div', { class: 'load' }, `${backlog.length} ${backlog.length === 1 ? 'story' : 'stories'}`),
+    ),
+    ...sprints.map(sprintHeader),
+  ];
+
+  [...epics, null].forEach((epic, i) => {
+    cells.push(epicCell(epic, i, epics));
+    cells.push(storyCell(epic, null));
+    sprints.forEach((s) => cells.push(storyCell(epic, s)));
+  });
+
+  board.replaceChildren(...cells);
+  document.getElementById('empty').hidden =
+    state.sprints.length > 0 || state.epics.length > 0 || state.stories.length > 0;
+}
+
+function render() {
+  renderViews();
+  renderBoard();
+}
+
+// ---------- Settings / import / export / demo ----------
+
+function settingsForm() {
+  openForm({
+    title: 'Settings',
+    fields: [
+      {
+        name: 'jiraBaseUrl',
+        label: 'Jira base URL',
+        type: 'url',
+        value: state.jiraBaseUrl,
+        placeholder: 'https://yourcompany.atlassian.net',
+        hint: 'Used to turn epic keys like GBS-123 into links.',
+      },
+    ],
+    onSave: (d) => {
+      state.jiraBaseUrl = d.jiraBaseUrl.trim();
+    },
+  });
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify({ version: 2, ...state }, null, 2)], { type: 'application/json' });
+  const a = h('a', { href: URL.createObjectURL(blob), download: `planning-assistant-${todayISO()}.json` });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(a.href);
+}
+
+async function importData(file) {
+  try {
+    const data = JSON.parse(await file.text());
+    if (!data || typeof data !== 'object' || (!Array.isArray(data.sprints) && typeof data.products !== 'object')) {
+      throw new Error('This is not a Planning Assistant export.');
+    }
+    if (!confirm('Replace all current plans with the imported file?')) return;
+    state = normalizeState(data);
+    commit();
+  } catch (err) {
+    alert(`Could not import this file: ${err.message}`);
+  }
+}
+
+function loadDemo() {
+  const start = nextMondayISO();
+  state.sprints = [0, 1, 2, 3].map((i) => ({
+    id: uid(),
+    name: `Sprint ${i + 1}`,
+    start: addDays(start, i * 14),
+    end: addDays(start, i * 14 + 13),
+    capacity: 40,
+  }));
+  const epic = (name, product, jira) => ({ id: uid(), name, product, jira });
+  state.epics = [
+    epic('Regulatory reporting update', 'GBS', 'GBS-101'),
+    epic('Checkout performance', 'GBM', 'GBM-87'),
+    epic('New onboarding flow', 'TTS', 'TTS-112'),
+    epic('Payments provider migration', 'GBS', 'GBS-120'),
+    epic('Promotions engine', 'GBM', 'GBM-95'),
+  ];
+  const [e1, e2, e3, e4, e5] = state.epics.map((e) => e.id);
+  const [s1, s2, s3, s4] = state.sprints.map((s) => s.id);
+  state.stories = [
+    { title: 'Report data model', points: 5, epicId: e1, sprintId: s1 },
+    { title: 'Daily export job', points: 8, epicId: e1, sprintId: s1 },
+    { title: 'Audit log fields', points: 3, epicId: e1, sprintId: s2 },
+    { title: 'Profile slow queries', points: 3, epicId: e2, sprintId: s1 },
+    { title: 'Cache basket totals', points: 8, epicId: e2, sprintId: s2 },
+    { title: 'Lazy-load payment SDK', points: 5, epicId: e2, sprintId: s2 },
+    { title: 'Welcome screens', points: 5, epicId: e3, sprintId: s2 },
+    { title: 'KYC step redesign', points: 13, epicId: e3, sprintId: s3 },
+    { title: 'Onboarding analytics', points: 3, epicId: e3, sprintId: null },
+    { title: 'Provider sandbox setup', points: 5, epicId: e4, sprintId: s3 },
+    { title: 'Dual-run payments', points: 13, epicId: e4, sprintId: s4 },
+    { title: 'Promo rules API', points: 8, epicId: e5, sprintId: s4 },
+    { title: 'Tech debt: logging', points: 2, epicId: null, product: 'TTS', sprintId: null },
+  ].map((s) => ({ id: uid(), ...s, product: s.product || epicById(s.epicId).product }));
+  view = ALL;
+  commit();
+}
+
+// ---------- Wire up ----------
+
+document.getElementById('add-sprint').addEventListener('click', () => sprintForm(null));
+document.getElementById('add-epic').addEventListener('click', () => epicForm(null));
+document.getElementById('add-story').addEventListener('click', () => storyForm(null));
+document.getElementById('empty-sprint').addEventListener('click', () => sprintForm(null));
+document.getElementById('empty-epic').addEventListener('click', () => epicForm(null));
+document.getElementById('demo').addEventListener('click', loadDemo);
+document.getElementById('settings').addEventListener('click', settingsForm);
+document.getElementById('export').addEventListener('click', exportData);
+const importInput = document.getElementById('import-file');
+document.getElementById('import').addEventListener('click', () => importInput.click());
+importInput.addEventListener('change', () => {
+  if (importInput.files[0]) importData(importInput.files[0]);
+  importInput.value = '';
+});
+dialog.addEventListener('click', (e) => {
+  if (e.target === dialog) dialog.close();
+});
+
+render();

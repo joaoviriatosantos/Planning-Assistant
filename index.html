@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Planning Assistant</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="toolbar">
+    <div class="brand">Planning Assistant</div>
+    <nav class="products" id="products" aria-label="Product"></nav>
+    <div class="actions">
+      <button type="button" id="add-sprint">+ Sprint</button>
+      <button type="button" id="add-epic">+ Epic</button>
+      <button type="button" id="add-story">+ Story</button>
+      <span class="divider"></span>
+      <button type="button" id="settings" class="ghost">Settings</button>
+      <button type="button" id="export" class="ghost">Export</button>
+      <button type="button" id="import" class="ghost">Import</button>
+      <input type="file" id="import-file" accept="application/json,.json" hidden>
+    </div>
+  </header>
+
+  <main class="board-wrap" id="board-wrap">
+    <div class="board" id="board"></div>
+    <div class="empty" id="empty" hidden>
+      <h2>Nothing planned yet</h2>
+      <p>Add sprints and epics, then put stories on the board and drag them between sprints.</p>
+      <p>
+        <button type="button" id="empty-sprint">+ Sprint</button>
+        <button type="button" id="empty-epic">+ Epic</button>
+        <button type="button" id="demo" class="ghost">Load demo data</button>
+      </p>
+    </div>
+  </main>
+
+  <dialog id="dialog"></dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
