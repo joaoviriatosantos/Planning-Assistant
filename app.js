@@ -101,6 +101,7 @@ function normalizeState(raw) {
     const valid = c && Number(c.perPerson) > 0 && Array.isArray(c.daysOff) && c.daysOff.length
       && c.daysOff.every((n) => Number.isFinite(n) && n >= 0);
     if (!valid) delete sp.capacityCalc;
+    else if (!(Number.isFinite(c.holidays) && c.holidays >= 0)) c.holidays = 0;
   });
   scheduleOrphans(s);
   return { jiraBaseUrl: s.jiraBaseUrl, products: s.products, sprints: s.sprints, epics: s.epics, stories: s.stories };
@@ -555,12 +556,20 @@ function workingDays(sprint) {
   return n;
 }
 
-// Each developer delivers the per-person points in proportion to the working days they're available.
-// Rounded down so the plan doesn't overcommit.
-function expectedCapacity(perPerson, daysOff, working) {
+// Each developer delivers the per-person points in proportion to the working days they're available;
+// public holidays are a day off for everyone. Rounded down so the plan doesn't overcommit.
+function expectedCapacity(perPerson, daysOff, working, holidays = 0) {
   if (!working) return 0;
-  const total = daysOff.reduce((sum, off) => sum + (perPerson * Math.max(0, working - off)) / working, 0);
+  const total = daysOff.reduce((sum, off) => sum + (perPerson * Math.max(0, working - holidays - off)) / working, 0);
   return Math.floor(total + 1e-9);
+}
+
+// Whole or half days, typed with a dot or a comma ("1.5" or "1,5"). Empty means 0; anything else is NaN.
+function parseDays(text) {
+  const t = String(text ?? '').trim().replace(',', '.');
+  if (!t) return 0;
+  const n = /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+  return Number.isInteger(n * 2) ? n : NaN;
 }
 
 // This sprint's last calculation; otherwise the points and team size from the latest sprint
@@ -569,7 +578,7 @@ function calcDefaults(sprint) {
   if (sprint.capacityCalc) return sprint.capacityCalc;
   const done = state.sprints.filter((s) => s.capacityCalc).sort((a, b) => a.start.localeCompare(b.start));
   const prev = done.filter((s) => s.start <= sprint.start).pop() || done.pop();
-  return prev && { perPerson: prev.capacityCalc.perPerson, daysOff: prev.capacityCalc.daysOff.map(() => 0) };
+  return prev && { perPerson: prev.capacityCalc.perPerson, daysOff: prev.capacityCalc.daysOff.map(() => 0), holidays: 0 };
 }
 
 function capacityCalculator(sprint) {
@@ -581,32 +590,37 @@ function capacityCalculator(sprint) {
     fields: [
       { name: 'perPerson', label: 'How many story points does one team member deliver in a sprint?', type: 'number', min: 0, step: 'any', value: prev?.perPerson ?? '', required: true },
       { name: 'team', label: 'How many developers are in the team?', type: 'number', min: 1, step: 1, value: prev?.daysOff.length || '', required: true },
+      { name: 'holidays', label: 'How many public holidays are in this sprint?', value: prev?.holidays || 0, hint: 'Whole or half days, e.g. 1 or 1,5. Each one is a day off for every developer.' },
     ],
     onSave: (d) => {
       const perPerson = Number(d.perPerson);
       if (!(perPerson > 0)) return 'Enter the story points one team member delivers in a sprint.';
       const team = Number(d.team);
       if (!Number.isInteger(team) || team < 1 || team > MAX_TEAM_SIZE) return `Enter a team size from 1 to ${MAX_TEAM_SIZE}.`;
+      const holidays = parseDays(d.holidays);
+      if (!(holidays <= working)) return `Public holidays must be whole or half days, from 0 to ${working}.`;
       const daysOff = [];
       for (let i = 0; i < team; i++) {
-        const off = d[`off-${i}`] === '' ? 0 : Number(d[`off-${i}`]);
-        if (!(off >= 0 && off <= working)) return `Developer ${i + 1}: days off must be from 0 to ${working}.`;
+        const off = parseDays(d[`off-${i}`]);
+        if (!(off <= working - holidays)) return `Developer ${i + 1}: days off must be whole or half days, from 0 to ${working - holidays}.`;
         daysOff.push(off);
       }
-      sprint.capacity = expectedCapacity(perPerson, daysOff, working);
-      sprint.capacityCalc = { perPerson, daysOff };
+      sprint.capacity = expectedCapacity(perPerson, daysOff, working, holidays);
+      sprint.capacityCalc = { perPerson, daysOff, holidays };
     },
   });
 
   const form = dialog.querySelector('form');
   const perInput = form.querySelector('input[name="perPerson"]');
   const teamInput = form.querySelector('input[name="team"]');
+  const holidaysInput = form.querySelector('input[name="holidays"]');
+  holidaysInput.setAttribute('inputmode', 'decimal');
   const people = h('div', { class: 'people', role: 'group', 'aria-label': 'Days off per developer' });
   const result = h('p', { class: 'calc-result', 'aria-live': 'polite' });
   const typed = [...(prev?.daysOff ?? [])];
 
   form.querySelector('h2').after(h('p', { class: 'calc-intro' },
-    `${sprint.name} has ${working} working ${working === 1 ? 'day' : 'days'} (Monday to Friday, ${fmtDate(sprint.start)} – ${fmtDate(sprint.end, true)}). Count public holidays as days off for everyone.`));
+    `${sprint.name} has ${working} working ${working === 1 ? 'day' : 'days'} (Monday to Friday, ${fmtDate(sprint.start)} – ${fmtDate(sprint.end, true)}).`));
   form.querySelector('.form-error').before(
     h('div', { class: 'field' }, h('span', {}, 'How many days off does each developer have in this sprint?'), people),
     result,
@@ -614,18 +628,22 @@ function capacityCalculator(sprint) {
 
   const update = () => {
     const per = Number(perInput.value);
-    const offs = [...people.querySelectorAll('input')].map((i) => Number(i.value) || 0);
+    const holidays = parseDays(holidaysInput.value);
+    const offs = [...people.querySelectorAll('input')].map((i) => parseDays(i.value));
     const total = offs.reduce((a, b) => a + b, 0);
-    result.textContent = per > 0 && offs.length
-      ? `Expected capacity: ${expectedCapacity(per, offs, working)} pts (${offs.length} ${offs.length === 1 ? 'developer' : 'developers'}, ${total} ${total === 1 ? 'day' : 'days'} off in total)`
-      : 'Fill in the points per team member and the team size to see the capacity.';
+    if (!(per > 0 && offs.length)) result.textContent = 'Fill in the points per team member and the team size to see the capacity.';
+    else if (Number.isNaN(holidays) || Number.isNaN(total)) result.textContent = 'Use whole or half days for holidays and days off, e.g. 1 or 1,5.';
+    else {
+      result.textContent = `Expected capacity: ${expectedCapacity(per, offs, working, holidays)} pts (${plural(offs.length, 'developer', 'developers')}, `
+        + `${plural(holidays, 'public holiday', 'public holidays')}, ${plural(total, 'day', 'days')} off in total)`;
+    }
   };
   const syncPeople = () => {
     people.querySelectorAll('input').forEach((input, i) => { typed[i] = input.value; });
     const n = Math.min(MAX_TEAM_SIZE, Math.max(0, Math.floor(Number(teamInput.value)) || 0));
     people.replaceChildren(...Array.from({ length: n }, (_, i) => h('label', { class: 'person' },
       h('span', {}, `Developer ${i + 1}`),
-      h('input', { name: `off-${i}`, type: 'number', min: 0, max: working, step: 0.5, value: typed[i] ?? 0, autocomplete: 'off', 'aria-label': `Developer ${i + 1} days off` }),
+      h('input', { name: `off-${i}`, inputmode: 'decimal', value: typed[i] ?? 0, autocomplete: 'off', 'aria-label': `Developer ${i + 1} days off` }),
     )));
     update();
   };
