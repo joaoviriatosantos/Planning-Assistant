@@ -155,6 +155,51 @@ function isCurrent(sprint) {
   return sprint.start <= t && t <= sprint.end;
 }
 
+const daysBetween = (a, b) => Math.round((parseISO(b) - parseISO(a)) / 86400000);
+
+// Maps a date to a fractional sprint-column position (0..n); dates between sprints snap to the next sprint.
+function columnPos(iso, sprints) {
+  for (let i = 0; i < sprints.length; i++) {
+    const { start, end } = sprints[i];
+    if (iso <= start) return i;
+    const endExcl = addDays(end, 1);
+    if (iso < endExcl) return i + daysBetween(start, iso) / daysBetween(start, endExcl);
+  }
+  return sprints.length;
+}
+
+// Month and quarter segments covering the sprints, positioned in sprint columns.
+function timelineSegments(sprints) {
+  const first = parseISO(sprints[0].start);
+  const last = parseISO(sprints.reduce((m, s) => (s.end > m ? s.end : m), sprints[0].end));
+  const today = todayISO();
+  const months = [];
+  const quarters = [];
+  for (let d = new Date(first.getFullYear(), first.getMonth(), 1); d <= last; d.setMonth(d.getMonth() + 1)) {
+    const from = toISO(d);
+    const to = toISO(new Date(d.getFullYear(), d.getMonth() + 1, 1));
+    const year = d.getFullYear();
+    const q = Math.floor(d.getMonth() / 3) + 1;
+    const month = {
+      from, to,
+      label: d.toLocaleDateString('en-GB', { month: 'long' }),
+      title: d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }),
+      current: from <= today && today < to,
+    };
+    months.push(month);
+    const quarter = quarters[quarters.length - 1];
+    if (quarter && quarter.key === `${year}-${q}`) {
+      quarter.to = to;
+      quarter.current ||= month.current;
+    } else {
+      quarters.push({ key: `${year}-${q}`, from, to, label: `Q${q} ${year}`, title: `Q${q} ${year}`, current: month.current });
+    }
+  }
+  const place = (seg) => ({ ...seg, a: columnPos(seg.from, sprints), b: columnPos(seg.to, sprints) });
+  const visible = (seg) => seg.b - seg.a > 0;
+  return { months: months.map(place).filter(visible), quarters: quarters.map(place).filter(visible) };
+}
+
 const productBadge = (product) => h('span', { class: 'badge', dataset: { product } }, product);
 
 const JIRA_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
@@ -668,6 +713,18 @@ function storyCell(epic, sprint) {
   return cell;
 }
 
+function timeline(sprints) {
+  const { months, quarters } = timelineSegments(sprints);
+  const n = sprints.length;
+  const bar = (cls, segments) => h('div', { class: `timeline-bar ${cls}` },
+    segments.map((s, i) => h('div', {
+      class: ['segment', i % 2 ? 'alt' : '', s.current ? 'current' : ''].filter(Boolean).join(' '),
+      style: `left:${(s.a / n) * 100}%;width:${((s.b - s.a) / n) * 100}%`,
+      title: s.title,
+    }, h('span', {}, s.label))));
+  return h('div', { class: 'head timeline' }, bar('quarters', quarters), bar('months', months));
+}
+
 function renderBoard() {
   const sprints = sortedSprints();
   const epics = visibleEpics();
@@ -675,12 +732,13 @@ function renderBoard() {
   board.style.gridTemplateColumns = `var(--epic-col) repeat(${sprints.length}, var(--col))`;
 
   const cells = [
-    h('div', { class: 'head corner' },
+    h('div', { class: `head corner${sprints.length ? ' with-timeline' : ''}` },
       h('div', {},
         h('div', { class: 'title' }, view === ALL ? 'All topics' : `${view} topics`),
         h('div', { class: 'hint' }, 'By priority · drag ⋮⋮ to reorder'),
       ),
     ),
+    sprints.length > 0 && timeline(sprints),
     ...sprints.map(sprintHeader),
   ];
 

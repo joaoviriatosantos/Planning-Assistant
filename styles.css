@@ -1,6 +1,7 @@
 :root {
   --epic-col: 260px;
   --col: 220px;
+  --timeline-h: 56px;
   --bg: #f6f8fa;
   --surface: #ffffff;
   --border: #d0d7de;
@@ -124,6 +125,43 @@ button.link:hover { color: var(--accent); background: none; text-decoration: und
 }
 .corner .title { font-weight: 700; }
 .corner .hint { color: var(--muted); font-size: 12px; }
+.corner.with-timeline { grid-row: span 2; }
+
+/* Quarter and month bars above the sprint headers */
+.timeline {
+  grid-column: 2 / -1;
+  padding: 0;
+  height: var(--timeline-h);
+  border-bottom: 1px solid var(--border-soft);
+}
+.timeline-bar { position: relative; height: 50%; }
+.timeline-bar + .timeline-bar { border-top: 1px solid var(--border-soft); }
+.timeline .segment {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  overflow: clip; /* not hidden: that would stop the label from sticking */
+  border-left: 1px solid var(--border);
+  font-size: 12px;
+  white-space: nowrap;
+}
+/* Keep long segments' labels visible while scrolling sideways. */
+.timeline .segment span {
+  position: sticky;
+  left: calc(var(--epic-col) + 10px);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.timeline .quarters .segment { background: #eaeef2; font-weight: 700; }
+.timeline .quarters .segment.alt { background: #f3f5f7; }
+.timeline .months .segment { background: #f6f8fa; color: var(--muted); }
+.timeline .months .segment.alt { background: var(--surface); }
+.timeline .segment.current { background: var(--current); color: var(--text); }
+.sprint-head { top: var(--timeline-h); }
 
 .sprint-head.current { background: var(--current); }
 .sprint-head .name-row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
