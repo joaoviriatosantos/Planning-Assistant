@@ -706,15 +706,12 @@ function renderViews() {
         render();
       },
     }, v !== ALL && h('span', { class: 'dot' }), v === ALL ? 'All products' : productName(v))),
-    ...[
-      current && h('button', {
-        type: 'button',
-        class: 'product-action',
-        title: `Rename, recolour or delete ${current.name}`,
-        onClick: () => productForm(current),
-      }, 'Edit'),
-      h('button', { type: 'button', class: 'product-action', title: 'Add a product', onClick: () => productForm(null) }, '+ Product'),
-    ].filter(Boolean),
+    ...(current ? [h('button', {
+      type: 'button',
+      class: 'product-action',
+      title: `Rename, recolour or delete ${current.name}`,
+      onClick: () => productForm(current),
+    }, 'Edit')] : []),
   );
   document.title = `${view === ALL ? 'All products' : productName(view)} · Planning Assistant`;
 }
@@ -1051,6 +1048,7 @@ function loadDemo() {
 document.getElementById('add-sprint').addEventListener('click', () => sprintForm(null));
 document.getElementById('add-epic').addEventListener('click', () => epicForm(null));
 document.getElementById('add-story').addEventListener('click', () => storyForm(null));
+document.getElementById('add-product').addEventListener('click', () => productForm(null));
 document.getElementById('empty-sprint').addEventListener('click', () => sprintForm(null));
 document.getElementById('empty-epic').addEventListener('click', () => epicForm(null));
 document.getElementById('demo').addEventListener('click', loadDemo);
