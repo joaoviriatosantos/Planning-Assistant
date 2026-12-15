@@ -1,27 +1,28 @@
 # Handover
 
-_Last updated: 2026-12-15 14:30 · branch `joaoviriatosantos-create-new-product` · built on `f20af5a` · pushed · board, products and docs merged into main (#1); the AGENTS.md rule below is not merged yet_
+_Last updated: 2026-12-15 14:35 · session branch `joaoviriatosantos-create-new-product` · built on `94e8616` · `main` is at #1's merge; the commits since then are not pushed yet_
 
 ## Goal
 Let João manage his own list of products on the board, and set up docs so each new chat session can pick up the work without a knowledge gap.
 
 ## Where the code is
-- **`main` has everything** from pull request #1: the board, products and these docs. New sessions can start from `main`.
-- `joaoviriatosantos-create-new-product` adds one commit on top (`f20af5a`, the "is the handover current?" rule in AGENTS.md) plus this file. Merge it into `main` too.
-- `joaoviriatosantos-sprint-planning-calendar` is fully merged and can be deleted.
+- **`main` is the only shared branch** (decision: no pull requests, push straight to `main` when João says "push"; see "Git" in AGENTS.md).
+- `main` has everything from #1: the board, products and these docs.
+- This session's local branch has the commits since then: the handover-check and push-to-main rules in AGENTS.md, plus this file. They reach `main` once João says "push".
 
 ## Latest changes
 - Brought the board code from `joaoviriatosantos-sprint-planning-calendar` into this branch (fast-forward).
 - Products can be added, renamed, recoloured and deleted (`+ Product` / `Edit` next to the tabs); old saved plans get GBS, GBM and TTS automatically (`55aa153`).
 - Docs: `AGENTS.md` (rules only), `STRUCTURE.md` (what the app does and how it's built), and this file (`c74713e`, `fba7e4f`, `d0d117b`). João's personal `/handover` skill (`~/.copilot/skills/handover/SKILL.md`) keeps all three current.
 - Merged all of the above into `main` (#1).
-- AGENTS.md now has new sessions check that `HANDOVER.md` is current and ask João to run `/handover` if it isn't (`f20af5a`).
+- AGENTS.md: new sessions check that `HANDOVER.md` is current and ask João to run `/handover` if it isn't (`f20af5a`).
+- AGENTS.md: no more pull requests or feature branches on GitHub; work is pushed straight to `main` when João asks.
 
 ## In progress
 - Nothing.
 
 ## Next steps
-1. Get `f20af5a` and this file into `main` (pull request from `joaoviriatosantos-create-new-product`).
+1. If not yet done: push to `main` when João says so, and delete the old GitHub branches `joaoviriatosantos-create-new-product` and `joaoviriatosantos-sprint-planning-calendar` (both fully merged).
 2. Idea raised earlier, not started: pull real epics, stories, points and sprints from Jira instead of typing them in.
 
 ## Open questions for João
