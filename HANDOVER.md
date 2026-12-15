@@ -1,15 +1,16 @@
 # Handover
 
-_Last updated: 2026-12-15 14:42 · built on `d92ed7a` · committed in the session worktree, not yet pushed to `main`_
+_Last updated: 2026-12-15 14:45 · built on `d213a31` · committed in the session worktree, not yet pushed to `main`_
 
 ## Goal
 Make sprint planning quicker: work out each sprint's capacity from the team instead of guessing a number. Keep the board generic: no specific people, teams or products in the repo.
 
 ## Where the code is
-- `main` is the only shared branch (see "Git" in AGENTS.md). `0b7dd7f` and `d92ed7a` are committed on the session branch and go to `main` when the user says "push". There are no other branches on GitHub.
+- `main` is the only shared branch (see "Git" in AGENTS.md). `0b7dd7f`, `d92ed7a` and `d213a31` are committed on the session branch and go to `main` when the user says "push". There are no other branches on GitHub.
 
 ## Latest changes
-- Capacity calculator: a `Calculate` link next to each sprint's capacity asks for points per team member, team size and each developer's days off, then sets the capacity to ⌊Σ points × available days ÷ working days⌋. Working days are Monday to Friday; holidays are entered as days off. The inputs are saved per sprint (`sprint.capacityCalc`) and carried to the next sprint with zero days off (`d92ed7a`).
+- Capacity calculator: a `Calculate` link next to each sprint's capacity asks for points per team member, team size and each developer's days off, then sets the capacity to ⌊Σ points × available days ÷ working days⌋. Working days are Monday to Friday. The inputs are saved per sprint (`sprint.capacityCalc`) and carried to the next sprint with zero days off (`d92ed7a`).
+- The calculator also asks for public holidays in the sprint. Each one is a day off for every developer. Holidays and days off take whole or half days, typed with a comma or a dot (`1,5`), for things like half-day workshops. Saved as `capacityCalc.holidays`, reset to 0 for a new sprint (`d213a31`).
 - Creating a product no longer switches to that product's view; the current view stays (`0b7dd7f`).
 - New boards start with three placeholder products, Product A, B and C (`DEFAULT_PRODUCTS`). The demo uses them, with generic Jira keys (`DEMO-101`). Plans saved without a product list rebuild it from the product ids they use (`productsInUse`), and v1 plans take their products from their own keys (`migrateV1`), so existing plans keep their products (`bde1d26`).
 - README, STRUCTURE and AGENTS no longer mention specific people, teams or products (`bde1d26`).
