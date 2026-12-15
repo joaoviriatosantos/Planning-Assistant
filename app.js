@@ -6,8 +6,9 @@ const PRODUCTS = ['GBS', 'GBM', 'TTS'];
 const ALL = 'ALL';
 
 // ---------- State ----------
-// One team, one set of sprints (with team capacity). Epics belong to a product and are
-// kept in a single global priority order; stories follow their epic's product.
+// One team, one set of sprints (with team capacity). Topics (stored as `epics`) belong to one or
+// more products and are kept in a single global priority order; each story belongs to one
+// product, which is always one of its topic's products.
 
 function emptyState() {
   return { jiraBaseUrl: '', sprints: [], epics: [], stories: [] };
@@ -44,11 +45,18 @@ function normalizeState(raw) {
   if (raw && raw.products && !raw.sprints) raw = migrateV1(raw);
   const s = { ...emptyState(), ...(raw || {}) };
   for (const k of ['sprints', 'epics', 'stories']) if (!Array.isArray(s[k])) s[k] = [];
-  s.epics.forEach((e) => { if (!PRODUCTS.includes(e.product)) e.product = PRODUCTS[0]; });
+  s.epics.forEach((e) => {
+    // Older data stored a single `product` per topic.
+    const list = Array.isArray(e.products) ? e.products : [e.product];
+    e.products = PRODUCTS.filter((p) => list.includes(p));
+    if (!e.products.length) e.products = [PRODUCTS[0]];
+    delete e.product;
+  });
   s.stories.forEach((st) => {
     const epic = s.epics.find((e) => e.id === st.epicId);
-    if (epic) st.product = epic.product;
-    else {
+    if (epic) {
+      if (!epic.products.includes(st.product)) st.product = epic.products[0];
+    } else {
       st.epicId = null;
       if (!PRODUCTS.includes(st.product)) st.product = PRODUCTS[0];
     }
@@ -98,8 +106,15 @@ function commit() {
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
 
 const inView = (item) => view === ALL || item.product === view;
-const visibleEpics = () => state.epics.filter(inView);
+const visibleEpics = () => state.epics.filter((e) => view === ALL || e.products.includes(view));
 const epicById = (id) => state.epics.find((e) => e.id === id);
+
+// The product a story gets in a topic: the preferred one if the topic has it, else the current view's, else the topic's first.
+function productFor(epic, preferred) {
+  if (epic.products.includes(preferred)) return preferred;
+  if (epic.products.includes(view)) return view;
+  return epic.products[0];
+}
 
 // ---------- Helpers ----------
 
@@ -232,11 +247,20 @@ function selectInput(f) {
   return h('select', { name: f.name }, children);
 }
 
+function checksInput(f) {
+  return h('div', { class: 'checks' }, f.options.map((o) => h('label', {},
+    h('input', { type: 'checkbox', name: f.name, value: o.value, checked: f.value.includes(o.value) }),
+    o.label)));
+}
+
 function openForm({ title, fields, onSave, onDelete, deleteLabel = 'Delete', deleteConfirm }) {
   const error = h('p', { class: 'form-error', role: 'alert' });
   const form = h('form', { class: 'form' },
     h('h2', {}, title),
     fields.map((f) => {
+      if (f.type === 'checks') {
+        return h('div', { class: 'field', role: 'group', 'aria-label': f.label }, h('span', {}, f.label), checksInput(f));
+      }
       const input = f.type === 'select'
         ? selectInput(f)
         : h('input', {
@@ -271,7 +295,10 @@ function openForm({ title, fields, onSave, onDelete, deleteLabel = 'Delete', del
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    const err = onSave(Object.fromEntries(new FormData(form)));
+    const formData = new FormData(form);
+    const values = Object.fromEntries(formData);
+    fields.filter((f) => f.type === 'checks').forEach((f) => { values[f.name] = formData.getAll(f.name); });
+    const err = onSave(values);
     if (err) {
       error.textContent = err;
       return;
@@ -287,14 +314,17 @@ function openForm({ title, fields, onSave, onDelete, deleteLabel = 'Delete', del
 const productOptions = () => PRODUCTS.map((p) => ({ value: p, label: p }));
 
 // Topics are stored as `epics` (and stories' `epicId`) to keep saved plans and exports compatible.
-// Topic select values are a topic id, or "none:<PRODUCT>" for a story without a topic.
+// Topic select values are "<topic id>|<PRODUCT>", or "none|<PRODUCT>" for a story without a topic;
+// a topic shared by several products is listed under each of them.
+const epicValue = (epicId, product) => `${epicId || 'none'}|${product}`;
+
 function epicOptions() {
   const products = view === ALL ? PRODUCTS : [view];
   return products.flatMap((product) => [
     ...state.epics
-      .filter((e) => e.product === product)
-      .map((e) => ({ value: e.id, label: e.name, group: product })),
-    { value: `none:${product}`, label: 'No topic', group: product },
+      .filter((e) => e.products.includes(product))
+      .map((e) => ({ value: epicValue(e.id, product), label: e.name, group: product })),
+    { value: epicValue(null, product), label: 'No topic', group: product },
   ]);
 }
 
@@ -385,7 +415,13 @@ function epicForm(epic) {
     title: epic ? 'Edit topic' : 'New topic',
     fields: [
       { name: 'name', label: 'Topic name', value: epic?.name, required: true },
-      { name: 'product', label: 'Product', type: 'select', options: productOptions(), value: epic?.product ?? (view === ALL ? PRODUCTS[0] : view) },
+      {
+        name: 'products',
+        label: 'Products',
+        type: 'checks',
+        options: productOptions(),
+        value: epic?.products ?? [view === ALL ? PRODUCTS[0] : view],
+      },
       {
         name: 'jira',
         label: 'Jira key or link (optional)',
@@ -395,10 +431,13 @@ function epicForm(epic) {
       },
     ],
     onSave: (d) => {
-      const data = { name: d.name.trim(), product: d.product, jira: d.jira.trim() };
+      const products = PRODUCTS.filter((p) => d.products.includes(p));
+      if (!products.length) return 'Pick at least one product.';
+      const data = { name: d.name.trim(), products, jira: d.jira.trim() };
       if (epic) {
         Object.assign(epic, data);
-        state.stories.forEach((s) => { if (s.epicId === epic.id) s.product = epic.product; });
+        // Stories of a product the topic no longer covers move to its first product.
+        state.stories.forEach((s) => { if (s.epicId === epic.id && !products.includes(s.product)) s.product = products[0]; });
       } else {
         state.epics.push({ id: uid(), ...data });
       }
@@ -430,8 +469,10 @@ function storyForm(story, defaults = {}) {
     if (confirm('Stories are planned into sprints. Add a sprint first?')) sprintForm(null);
     return;
   }
-  const epicValue = (epicId, product) => epicId || `none:${product}`;
-  const defaultProduct = defaults.product || (view === ALL ? PRODUCTS[0] : view);
+  const defaultEpic = epicById(defaults.epicId);
+  const defaultProduct = defaultEpic
+    ? productFor(defaultEpic, defaults.product)
+    : defaults.product || (view === ALL ? PRODUCTS[0] : view);
   openForm({
     title: story ? 'Edit story' : 'New story',
     fields: [
@@ -455,12 +496,13 @@ function storyForm(story, defaults = {}) {
     onSave: (d) => {
       const points = parsePoints(d.points);
       if (Number.isNaN(points)) return 'Story points must be a positive number.';
-      const epic = epicById(d.epic);
+      const [epicKey, product] = d.epic.split('|');
+      const epic = epicById(epicKey);
       const data = {
         title: d.title.trim(),
         points,
         epicId: epic ? epic.id : null,
-        product: epic ? epic.product : d.epic.replace(/^none:/, ''),
+        product,
         sprintId: d.sprintId,
       };
       if (story) Object.assign(story, data);
@@ -480,7 +522,7 @@ function moveStory(id, epicId, sprintId, beforeId) {
   const [story] = stories.splice(from, 1);
   story.epicId = epicId;
   story.sprintId = sprintId;
-  if (epicId) story.product = epicById(epicId).product;
+  if (epicId) story.product = productFor(epicById(epicId), story.product);
   else if (view !== ALL) story.product = view;
   const at = beforeId ? stories.findIndex((s) => s.id === beforeId) : -1;
   if (at < 0) stories.push(story);
@@ -601,10 +643,15 @@ function epicCell(epic, index, visible) {
   }
 
   const link = epicLink(epic);
+  const shared = epic.products.length > 1;
+  const stripe = epic.products
+    .map((p, i, all) => `var(--c-${p}) ${(i / all.length) * 100}% ${((i + 1) / all.length) * 100}%`)
+    .join(', ');
   const el = h('div', {
-    class: 'epic',
+    class: shared ? 'epic shared' : 'epic',
     draggable: 'true',
-    dataset: { id: epic.id, product: epic.product },
+    dataset: { id: epic.id, product: epic.products[0] },
+    style: shared ? `--stripe: linear-gradient(${stripe})` : null,
     onDragstart: (e) => startDrag(e, 'epic', epic.id, el),
     onDragend: () => endDrag(el),
     onDragover: (e) => {
@@ -626,7 +673,7 @@ function epicCell(epic, index, visible) {
     h('span', { class: 'rank', title: 'Priority' }, index + 1),
     h('button', { type: 'button', class: 'link', title: 'Edit topic', onClick: () => epicForm(epic) }, epic.name),
     h('div', { class: 'meta' },
-      view === ALL && productBadge(epic.product),
+      (view === ALL || shared) && epic.products.map(productBadge),
       link
         ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer', draggable: 'false' }, `${epicLinkLabel(epic)} ↗`)
         : epic.jira && h('span', { title: 'Set the Jira base URL in Settings to make this a link' }, epic.jira),
@@ -681,7 +728,7 @@ function storyCell(epic, sprint) {
   const sprintId = sprint.id;
   const stories = state.stories.filter((s) =>
     (s.epicId || null) === epicId && s.sprintId === sprintId && inView(s));
-  const showProduct = !epic && view === ALL;
+  const showProduct = view === ALL && (!epic || epic.products.length > 1);
   const cls = isCurrent(sprint) ? 'cell current' : 'cell';
   const cell = h('div', {
     class: cls,
@@ -707,7 +754,7 @@ function storyCell(epic, sprint) {
     h('button', {
       type: 'button',
       class: 'add',
-      onClick: () => storyForm(null, { epicId, sprintId, product: epic?.product }),
+      onClick: () => storyForm(null, { epicId, sprintId, product: epic ? productFor(epic) : undefined }),
     }, '+ story'),
   );
   return cell;
@@ -815,13 +862,13 @@ function loadDemo() {
       capacity: 40,
     });
   });
-  const epic = (name, product, jira) => ({ id: uid(), name, product, jira });
+  const epic = (name, products, jira) => ({ id: uid(), name, products, jira });
   state.epics = [
-    epic('Regulatory reporting update', 'GBS', 'GBS-101'),
-    epic('Checkout performance', 'GBM', 'GBM-87'),
-    epic('New onboarding flow', 'TTS', 'TTS-112'),
-    epic('Payments provider migration', 'GBS', 'GBS-120'),
-    epic('Promotions engine', 'GBM', 'GBM-95'),
+    epic('Regulatory reporting update', ['GBS'], 'GBS-101'),
+    epic('Checkout performance', ['GBM'], 'GBM-87'),
+    epic('New onboarding flow', ['TTS'], 'TTS-112'),
+    epic('Payments provider migration', ['GBS', 'GBM'], 'GBS-120'),
+    epic('Promotions engine', ['GBM'], 'GBM-95'),
   ];
   const [e1, e2, e3, e4, e5] = state.epics.map((e) => e.id);
   const [s1, s2, s3, s4] = state.sprints.map((s) => s.id);
@@ -836,10 +883,10 @@ function loadDemo() {
     { title: 'KYC step redesign', points: 13, epicId: e3, sprintId: s3 },
     { title: 'Onboarding analytics', points: 3, epicId: e3, sprintId: s4 },
     { title: 'Provider sandbox setup', points: 5, epicId: e4, sprintId: s3 },
-    { title: 'Dual-run payments', points: 13, epicId: e4, sprintId: s4 },
+    { title: 'Dual-run payments', points: 13, epicId: e4, product: 'GBM', sprintId: s4 },
     { title: 'Promo rules API', points: 8, epicId: e5, sprintId: s4 },
     { title: 'Tech debt: logging', points: 2, epicId: null, product: 'TTS', sprintId: s3 },
-  ].map((s) => ({ id: uid(), ...s, product: s.product || epicById(s.epicId).product }));
+  ].map((s) => ({ id: uid(), ...s, product: s.product || epicById(s.epicId).products[0] }));
   view = ALL;
   commit();
 }

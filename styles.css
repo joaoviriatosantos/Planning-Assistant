@@ -15,6 +15,9 @@
   --danger: #cf222e;
   --danger-soft: #ffebe9;
   --current: #fff8c5;
+  --c-GBS: #0969da;
+  --c-GBM: #8250df;
+  --c-TTS: #1a7f37;
   --radius: 6px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   font-size: 14px;
@@ -75,9 +78,9 @@ button.link:hover { color: var(--accent); background: none; text-decoration: und
 
 /* Product colours */
 [data-product] { --product: var(--accent); }
-[data-product="GBS"] { --product: #0969da; --product-soft: #ddf4ff; }
-[data-product="GBM"] { --product: #8250df; --product-soft: #fbefff; }
-[data-product="TTS"] { --product: #1a7f37; --product-soft: #dafbe1; }
+[data-product="GBS"] { --product: var(--c-GBS); --product-soft: #ddf4ff; }
+[data-product="GBM"] { --product: var(--c-GBM); --product-soft: #fbefff; }
+[data-product="TTS"] { --product: var(--c-TTS); --product-soft: #dafbe1; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--product); margin-right: 4px; }
 .products .dot { margin-right: 0; }
 .badge {
@@ -207,6 +210,9 @@ button.link:hover { color: var(--accent); background: none; text-decoration: und
   align-content: start;
 }
 .epic[data-product] { border-left: 4px solid var(--product); }
+/* Topics shared by several products get a stripe in each product's colour. */
+.epic.shared { border-left-color: transparent; }
+.epic.shared::before { content: ''; position: absolute; top: 0; bottom: 0; left: -4px; width: 4px; background: var(--stripe); }
 .epic.no-epic { background: #fafbfc; color: var(--muted); }
 .epic .handle { cursor: grab; color: var(--muted); user-select: none; line-height: 20px; }
 .epic .rank {
@@ -220,7 +226,7 @@ button.link:hover { color: var(--accent); background: none; text-decoration: und
   display: grid;
   place-items: center;
 }
-.epic .meta { grid-column: 3; display: flex; gap: 10px; font-size: 12px; color: var(--muted); align-items: center; }
+.epic .meta { grid-column: 3; display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; color: var(--muted); align-items: center; }
 .epic .meta a { color: var(--accent); text-decoration: none; }
 .epic .meta a:hover { text-decoration: underline; }
 .epic .reorder { margin-left: auto; display: flex; gap: 2px; }
@@ -310,6 +316,8 @@ dialog::backdrop { background: rgba(31,35,40,.4); }
   border-radius: var(--radius);
 }
 .field small { font-weight: 400; color: var(--muted); }
+.checks { display: flex; gap: 16px; font-weight: 400; }
+.checks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .form-error { color: var(--danger); margin: 0; min-height: 1em; font-size: 13px; }
 .form-actions { display: flex; gap: 8px; }
 .form-actions .spacer { flex: 1; }
