@@ -1,0 +1,288 @@
+{
+  "version": 3,
+  "jiraBaseUrl": "",
+  "products": [
+    {
+      "id": "GBS",
+      "name": "GBS",
+      "color": "#0969da"
+    },
+    {
+      "id": "GBM",
+      "name": "GBM",
+      "color": "#8250df"
+    },
+    {
+      "id": "TTS",
+      "name": "TTS",
+      "color": "#1a7f37"
+    },
+    {
+      "id": "sac4t13mxot0wad",
+      "name": "Others",
+      "color": "#bc4c00"
+    }
+  ],
+  "sprints": [
+    {
+      "id": "r1c5wcpmxoolj72",
+      "name": "Sprint 66/27",
+      "start": "2026-12-21",
+      "end": "2027-01-01",
+      "capacity": 0
+    },
+    {
+      "id": "60q4xqtmxoovola",
+      "name": "Sprint 01/27",
+      "start": "2027-01-04",
+      "end": "2027-01-15",
+      "capacity": 0
+    },
+    {
+      "id": "zx4rujtmxoovrom",
+      "name": "Sprint 02/27",
+      "start": "2027-01-18",
+      "end": "2027-01-29",
+      "capacity": 0
+    },
+    {
+      "id": "479gd1ymxoovwq3",
+      "name": "Sprint 03/27",
+      "start": "2027-02-01",
+      "end": "2027-02-12",
+      "capacity": 0
+    },
+    {
+      "id": "ntznscpmxoovy97",
+      "name": "Sprint 04/27",
+      "start": "2027-02-15",
+      "end": "2027-02-26",
+      "capacity": 0
+    },
+    {
+      "id": "wax76nvmxoovzvz",
+      "name": "Sprint 05/27",
+      "start": "2027-03-01",
+      "end": "2027-03-12",
+      "capacity": 0
+    },
+    {
+      "id": "amw6un0mxoow17v",
+      "name": "Sprint 06/27",
+      "start": "2027-03-15",
+      "end": "2027-03-26",
+      "capacity": 0
+    },
+    {
+      "id": "a20nhsfmxop3fn9",
+      "name": "Sprint 65/26",
+      "start": "2026-12-07",
+      "end": "2026-12-18",
+      "capacity": 0
+    },
+    {
+      "id": "ox9cq4gmxop7n4k",
+      "name": "Sprint 07/27",
+      "start": "2027-03-29",
+      "end": "2027-04-09",
+      "capacity": 0
+    },
+    {
+      "id": "2c5sa8umxop7wvu",
+      "name": "Sprint 08/27",
+      "start": "2027-04-12",
+      "end": "2027-04-23",
+      "capacity": 0
+    },
+    {
+      "id": "hxgpfd3mxop8399",
+      "name": "Sprint 09/27",
+      "start": "2027-04-26",
+      "end": "2027-05-07",
+      "capacity": 0
+    },
+    {
+      "id": "44fzlxemxop8g3r",
+      "name": "Sprint 10/27",
+      "start": "2027-05-10",
+      "end": "2027-05-21",
+      "capacity": 0
+    },
+    {
+      "id": "ovaa2u7mxop8kgp",
+      "name": "Sprint 11/27",
+      "start": "2027-05-24",
+      "end": "2027-06-04",
+      "capacity": 0
+    },
+    {
+      "id": "y2sj57nmxop8o9d",
+      "name": "Sprint 12/27",
+      "start": "2027-06-07",
+      "end": "2027-06-18",
+      "capacity": 0
+    },
+    {
+      "id": "2v1psllmxop8rxo",
+      "name": "Sprint 13/27",
+      "start": "2027-06-21",
+      "end": "2027-07-02",
+      "capacity": 0
+    },
+    {
+      "id": "jm7ck7tmxop8y7g",
+      "name": "Sprint 14/27",
+      "start": "2027-07-05",
+      "end": "2027-07-16",
+      "capacity": 0
+    },
+    {
+      "id": "r3on51cmxop9278",
+      "name": "Sprint 15/27",
+      "start": "2027-07-19",
+      "end": "2027-07-30",
+      "capacity": 0
+    },
+    {
+      "id": "s2fag1mmxop96h5",
+      "name": "Sprint 16/27",
+      "start": "2027-08-02",
+      "end": "2027-08-13",
+      "capacity": 0
+    },
+    {
+      "id": "r1ixsgomxop9axx",
+      "name": "Sprint 17/27",
+      "start": "2027-08-16",
+      "end": "2027-08-27",
+      "capacity": 0
+    },
+    {
+      "id": "49f0e35mxop9fo6",
+      "name": "Sprint 18/27",
+      "start": "2027-08-30",
+      "end": "2027-09-10",
+      "capacity": 0
+    },
+    {
+      "id": "22j6ervmxop9jr5",
+      "name": "Sprint 19/27",
+      "start": "2027-09-13",
+      "end": "2027-09-24",
+      "capacity": 0
+    },
+    {
+      "id": "mi20bhemxop9ofg",
+      "name": "Sprint 20/27",
+      "start": "2027-09-27",
+      "end": "2027-10-08",
+      "capacity": 0
+    },
+    {
+      "id": "zuqiel0mxop9tmu",
+      "name": "Sprint 21/27",
+      "start": "2027-10-11",
+      "end": "2027-10-22",
+      "capacity": 0
+    },
+    {
+      "id": "23teqe5mxop9wu4",
+      "name": "Sprint 22/27",
+      "start": "2027-10-25",
+      "end": "2027-11-05",
+      "capacity": 0
+    },
+    {
+      "id": "omp2zkkmxopa0kp",
+      "name": "Sprint 23/27",
+      "start": "2027-11-08",
+      "end": "2027-11-19",
+      "capacity": 0
+    },
+    {
+      "id": "67uyg9zmxopa3v0",
+      "name": "Sprint 24/27",
+      "start": "2027-11-22",
+      "end": "2027-12-03",
+      "capacity": 0
+    },
+    {
+      "id": "dmfombfmxopa7qk",
+      "name": "Sprint 25/27",
+      "start": "2027-12-06",
+      "end": "2027-12-17",
+      "capacity": 0
+    },
+    {
+      "id": "cqj2dwumxopabo9",
+      "name": "Sprint 26/27",
+      "start": "2027-12-20",
+      "end": "2027-12-31",
+      "capacity": 0
+    }
+  ],
+  "epics": [
+    {
+      "id": "eiv7tc4mxopcqmb",
+      "name": "OBP M2",
+      "jira": "",
+      "products": [
+        "GBS"
+      ]
+    },
+    {
+      "id": "7sjxip5mxor7zo6",
+      "name": "GroupCloud Migration",
+      "products": [
+        "GBM",
+        "TTS"
+      ],
+      "jira": ""
+    },
+    {
+      "id": "6fxfim6mxor8hml",
+      "name": "Superbowl Perf Tests",
+      "products": [
+        "GBS",
+        "GBM",
+        "TTS"
+      ],
+      "jira": ""
+    },
+    {
+      "id": "bxqo7gtmxor8q15",
+      "name": "Sportsbet Integration",
+      "products": [
+        "GBS",
+        "GBM"
+      ],
+      "jira": ""
+    },
+    {
+      "id": "gcuxy2qmxotxugb",
+      "name": "Decommissioning",
+      "products": [
+        "sac4t13mxot0wad"
+      ],
+      "jira": ""
+    }
+  ],
+  "stories": [
+    {
+      "id": "lye566nmxoph6d8",
+      "title": "[GBSD] Change BetType definition",
+      "points": 5,
+      "epicId": "eiv7tc4mxopcqmb",
+      "product": "GBS",
+      "sprintId": "a20nhsfmxop3fn9"
+    },
+    {
+      "id": "nfxvambmxou6ez2",
+      "title": "GBNN",
+      "points": 0,
+      "epicId": "gcuxy2qmxotxugb",
+      "product": "sac4t13mxot0wad",
+      "sprintId": "zx4rujtmxoovrom"
+    }
+  ]
+}
