@@ -15,6 +15,13 @@ Then make sure you have the newest work. New sessions usually start from `main`,
 - Run `git fetch && git log --all -1 --format='%h %cr %D' -- HANDOVER.md`. If a newer `HANDOVER.md` is on another branch, read it with `git show <ref>:HANDOVER.md` and bring that branch into yours (`git merge --ff-only <branch>`) before building anything.
 - If the branch has moved on since the handover was written, trust git over the file.
 
+Finally, check the handover is current, and **if it isn't, ask João to run `/handover` before starting new work**:
+
+- Run `git log --oneline $(git log -1 --format=%H -- HANDOVER.md)..HEAD -- . ':!HANDOVER.md'`. Any commit listed changed the repo after the last handover.
+- Also compare the `HANDOVER.md` header and "Where the code is" with git: branch, pushed and merged status.
+- If either is out of date, tell João in one or two lines what's missing (e.g. "3 commits since the last handover" or "it says not merged, but it is"). Ask him to run `/handover` in the previous session if it's still open, since that session knows the most; otherwise run it here. If he declines, carry on and trust git.
+- If it's current, don't mention it.
+
 ## Keep the docs current
 
 Each file has one job; don't duplicate content between them.
