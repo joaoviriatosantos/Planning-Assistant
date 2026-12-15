@@ -840,9 +840,9 @@ function loadBlock(sprintStories, capacity) {
   const pct = capacity ? used / capacity : 0;
   const cls = capacity && pct > 1 ? 'over' : capacity && pct >= 0.85 ? 'near' : '';
   const summary = capacity
-    ? [`${fmtPoints(used)} / ${fmtPoints(capacity)} pts · `,
+    ? [`${fmtPoints(used)} / ${fmtPoints(capacity)} · `,
       used <= capacity ? `${fmtPoints(capacity - used)} free` : `${fmtPoints(used - capacity)} over`]
-    : [`${fmtPoints(used)} pts planned · no capacity set`];
+    : [`${fmtPoints(used)} planned · no capacity set`];
 
   // The bar is always team load; segments show each product's share.
   return h('div', { class: `load ${cls}` },
@@ -882,7 +882,6 @@ function sprintHeader(sprint) {
           commit();
         },
       }),
-      'pts',
     ), h('button', {
       type: 'button',
       class: 'link calc',
@@ -1039,10 +1038,7 @@ function renderBoard() {
 
   const cells = [
     h('div', { class: `head corner${sprints.length ? ' with-timeline' : ''}` },
-      h('div', {},
-        h('div', { class: 'title' }, view === ALL ? 'All topics' : `${productName(view)} topics`),
-        h('div', { class: 'hint' }, 'By priority · drag ⋮⋮ to reorder'),
-      ),
+      h('div', { class: 'title' }, 'Topics'),
     ),
     sprints.length > 0 && timeline(sprints),
     ...sprints.map(sprintHeader),
