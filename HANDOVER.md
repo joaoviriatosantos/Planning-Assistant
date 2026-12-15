@@ -1,35 +1,38 @@
 # Handover
 
-_Last updated: 2026-12-15 18:34 · branch `joaoviriatosantos-no-default-product-new-topic` · built on `c7dd07e` · not pushed · code merged into main_
+_Last updated: 2026-12-15 18:56 UTC · branch `joaoviriatosantos-ui-refresh-preview` · built on `137b4cb` · pushed to `main` with this handover · merged into main with this push_
 
 > True as of the time above; the repo may have moved on since. Check git (branch, commits, pushed and merged status) before acting on anything here.
 
 ## Goal
-Keep the lightweight sprint-planning board easy to use and share its plan between collaborators via a repository file, without an online database.
+Give the planning board a friendlier, restrained professional appearance, preserving saved plans and the shared-file workflow.
 
 ## Where the code is
-- `main` contains all code through `c7dd07e`; the current branch matches `origin/main`. No other unmerged branches were found.
-- The repository is public and includes `plan.json`. Treat that file as user data: do not edit it in sessions, and do not put confidential information in it.
+- `main` receives the approved UI (`137b4cb`) and this handover in this push. Session branches remain local; no PR.
+- The repository is public and includes `plan.json`. It is user data: sessions must not edit, commit or test against it.
 
 ## Latest changes
-- **Save feedback** (`c7dd07e`): while writing the linked plan file, the toolbar button shows `Saving…`; after a successful local write, it shows `✓ Saved` with a single green outline animation, then returns to the filename. A tooltip shows the last local save time and clarifies that a GitHub push is separate. Errors do not show a success state.
-- The feature and its tests are documented in `STRUCTURE.md`; user guidance is in `README.md`. The user-level `/handover` skill was also updated to avoid sensitive details, note that handovers may be stale, and support a requested focus for the next session.
-- Headless Chrome checks covered old-plan migration, successful and failed writes, reduced motion, repeated saves, external file updates, unlinking and recovery. Browser file pickers were simulated in automated tests.
+- **UI refresh** (`137b4cb`): warm neutral surfaces, blue primary `+ Story`, quieter secondary actions, compact cards with product dots and plain point numbers. Existing product colours are unchanged.
+- **Final user choices**: the corner says only centred `Topics`, with no summary or side bar; sprint headers omit `pts`; the current sprint uses a pale-blue column and solid blue `CURRENT` badge. Quarter/month bars stay neutral, without coloured underlines.
+- Topic rows keep their product stripes. Reorder controls appear on hover or keyboard focus. Capacity is still directly editable. Real file linking and green save confirmation remain intact; no preview mocks were copied into the app.
+- `README.md` and `STRUCTURE.md` describe the changes. No new dependencies, build step or data-model changes.
+- Verified `node --check app.js`, `git diff --check`, and headless Chrome on the actual app: saved-plan/colour preservation, capacity and story editing, filtered Topics header, keyboard reorder visibility, v1 migration, screenshots, real private-storage file writes, green save feedback and external-file reload. Browser file pickers were simulated; the repository plan was not accessed.
+- Earlier shared-file/save-feedback behaviour remains documented in `STRUCTURE.md` and `README.md`.
 
 ## In progress
 - Nothing.
 
 ## Next steps
-1. Pull the latest `main` in the user's working copy, refresh the app, and confirm the green save feedback appears when editing with the plan file linked.
-2. Collaborators should pull before editing, avoid simultaneous edits, then commit and push `plan.json` when finished.
+1. Pull `main` in the user's working copy and refresh `index.html` in Chrome/Edge. Reauthorize the linked file if the button says `Open plan.json`.
+2. Collaborators should pull before editing, avoid simultaneous edits, then commit and push their own `plan.json` changes.
 3. If repository ownership is to move to an organization, coordinate with an organization admin before changing the remote or app project.
 
-## Open questions
+## Open questions for João
 - Whether to move the repository into an organization.
 - Whether browser-local storage should continue alongside the linked plan file.
-- Product-view behavior for newly created topics, capacity-calculator assumptions, product reordering, and the default topic for `+ Story` in a product view remain unconfirmed; see the relevant notes in `STRUCTURE.md`.
+- Product-view defaults for new topics, capacity-calculator assumptions, product reordering and the default topic for `+ Story` remain unconfirmed; current behaviour is documented in `STRUCTURE.md`.
 
 ## Watch out for
-- The browser's file handle is associated with a file path; open the app from the same working copy that contains the linked plan.
-- The board's file-conflict dialog does not resolve Git merge conflicts. Do not edit the plan simultaneously.
-- File linking requires Chrome or Edge; Safari and Firefox hide the button.
+- The interactive preview and screenshots live outside the repo in this session's artifacts. The preview simulates `plan.json` saving; the real app does not.
+- The browser's file handle is associated with a file path; open the app from the working copy containing the linked plan.
+- The board's file-conflict dialog does not resolve Git merge conflicts. File linking requires Chrome or Edge.
