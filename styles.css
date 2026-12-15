@@ -241,11 +241,9 @@ button.link:hover { color: var(--accent); background: none; text-decoration: und
 }
 
 /* Empty state */
+.board[hidden], .empty[hidden] { display: none; }
 .empty {
-  position: absolute;
-  top: 120px;
-  left: 50%;
-  transform: translateX(-50%);
+  margin: 80px auto;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;

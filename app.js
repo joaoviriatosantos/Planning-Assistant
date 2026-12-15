@@ -637,8 +637,9 @@ function renderBoard() {
   });
 
   board.replaceChildren(...cells);
-  document.getElementById('empty').hidden =
-    state.sprints.length > 0 || state.epics.length > 0 || state.stories.length > 0;
+  const isEmpty = state.sprints.length === 0 && state.epics.length === 0 && state.stories.length === 0;
+  board.hidden = isEmpty;
+  document.getElementById('empty').hidden = !isEmpty;
 }
 
 function render() {
