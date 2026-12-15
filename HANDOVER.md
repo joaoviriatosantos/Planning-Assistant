@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-15 14:35 · built on `bde1d26` · pushed to `main`_
+_Last updated: 2026-12-15 14:36 · built on `ffaa8f7` · pushed to `main`_
 
 ## Goal
 Keep the board generic so anyone can use it: no specific people, teams or products in the repo.
@@ -11,6 +11,7 @@ Keep the board generic so anyone can use it: no specific people, teams or produc
 ## Latest changes
 - New boards start with three placeholder products, Product A, B and C (`DEFAULT_PRODUCTS`). The demo uses them, with generic Jira keys (`DEMO-101`). Plans saved without a product list rebuild it from the product ids they use (`productsInUse`), and v1 plans take their products from their own keys (`migrateV1`), so existing plans keep their products (`bde1d26`).
 - README, STRUCTURE and AGENTS no longer mention specific people, teams or products (`bde1d26`).
+- `+ Product` moved from the product tabs to the toolbar, next to `+ Story`; quarter and month labels are centred (`ffaa8f7`).
 - AGENTS.md: sessions check that this file is current and ask the user to run `/handover` if it isn't; work goes straight to `main` when the user says "push", with no pull requests or extra branches.
 
 ## In progress
