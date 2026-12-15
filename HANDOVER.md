@@ -1,12 +1,12 @@
 # Handover
 
-_Last updated: 2026-12-15 14:49 · built on `fe6c132` · committed in the session worktree, not yet pushed to `main`_
+_Last updated: 2026-12-15 14:49 · built on `fe6c132` · pushed to `main`_
 
 ## Goal
 Make sprint planning quicker: work out each sprint's capacity from the team instead of guessing a number. Keep the board generic: no specific people, teams or products in the repo.
 
 ## Where the code is
-- `main` is the only shared branch (see "Git" in AGENTS.md). `main` has everything below except `fe6c132`, which goes to `main` when the user says "push". There are no other branches on GitHub.
+- `main` is the only shared branch (see "Git" in AGENTS.md). `main` has everything below. There are no other branches on GitHub.
 
 ## Latest changes
 - The browser tab always reads "Planning Assistant"; it no longer shows the selected view (`fe6c132`).
