@@ -10,7 +10,7 @@ Read these in order before changing anything:
 2. **`STRUCTURE.md`**: what the app does, its features, how the code is organised and the data model.
 3. **`README.md`**: how João uses the app.
 
-Then make sure you have the newest work. New sessions usually start from `main`, which may lag behind unmerged feature branches:
+Then make sure you have the newest work. New sessions start from `main`. A previous session's work that João hasn't pushed yet is only on that session's local branch:
 
 - Run `git fetch && git log --all -1 --format='%h %cr %D' -- HANDOVER.md`. If a newer `HANDOVER.md` is on another branch, read it with `git show <ref>:HANDOVER.md` and bring that branch into yours (`git merge --ff-only <branch>`) before building anything.
 - If the branch has moved on since the handover was written, trust git over the file.
@@ -58,7 +58,8 @@ There is no test suite. Validate every change like this:
 
 - Commits are by `joaoviriatosantos` with the GitHub no-reply email, already set in this repo's shared git config. Don't change the git identity.
 - Commit with a short imperative subject (e.g. "Add quarter and month bars above the sprints").
-- Only push or open pull requests when João asks.
+- **No pull requests, no extra branches on GitHub (decision).** João is the only one working on this, so `main` is the only shared branch. Each session commits on its own local branch, as the app requires. When João says "push", bring in anything new on `main` (`git fetch && git rebase origin/main`), then publish straight to it: `git push origin HEAD:main`. Never push the session branch itself, and only push when João asks.
+- At the start of a session, bring the branch up to date with `main` (`git fetch && git merge --ff-only origin/main`).
 
 ## Working with João
 
