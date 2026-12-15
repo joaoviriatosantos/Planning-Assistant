@@ -8,18 +8,18 @@ Read these in order before changing anything:
 
 1. **`HANDOVER.md`**: where the work stands, what the last session did, next steps and open questions.
 2. **`STRUCTURE.md`**: what the app does, its features, how the code is organised and the data model.
-3. **`README.md`**: how João uses the app.
+3. **`README.md`**: how people use the app.
 
-Then make sure you have the newest work. New sessions start from `main`. A previous session's work that João hasn't pushed yet is only on that session's local branch:
+Then make sure you have the newest work. New sessions start from `main`. A previous session's work that hasn't been pushed yet is only on that session's local branch:
 
 - Run `git fetch && git log --all -1 --format='%h %cr %D' -- HANDOVER.md`. If a newer `HANDOVER.md` is on another branch, read it with `git show <ref>:HANDOVER.md` and bring that branch into yours (`git merge --ff-only <branch>`) before building anything.
 - If the branch has moved on since the handover was written, trust git over the file.
 
-Finally, check the handover is current, and **if it isn't, ask João to run `/handover` before starting new work**:
+Finally, check the handover is current, and **if it isn't, ask the user to run `/handover` before starting new work**:
 
 - Run `git log --oneline $(git log -1 --format=%H -- HANDOVER.md)..HEAD -- . ':!HANDOVER.md'`. Any commit listed changed the repo after the last handover.
 - Also compare the `HANDOVER.md` header and "Where the code is" with git: branch, pushed and merged status.
-- If either is out of date, tell João in one or two lines what's missing (e.g. "3 commits since the last handover" or "it says not merged, but it is"). Ask him to run `/handover` in the previous session if it's still open, since that session knows the most; otherwise run it here. If he declines, carry on and trust git.
+- If either is out of date, tell the user in one or two lines what's missing (e.g. "3 commits since the last handover" or "it says not merged, but it is"). Ask them to run `/handover` in the previous session if it's still open, since that session knows the most; otherwise run it here. If they decline, carry on and trust git.
 - If it's current, don't mention it.
 
 ## Keep the docs current
@@ -30,15 +30,15 @@ Each file has one job; don't duplicate content between them.
 |---|---|---|
 | `AGENTS.md` | Rules for working on the repo | A new rule, convention or verified command is agreed |
 | `STRUCTURE.md` | What the app does and how it's built | In the same commit as any change to features, data model or code layout |
-| `HANDOVER.md` | Current state of the work | João runs `/handover` (rewritten in full, never appended) |
+| `HANDOVER.md` | Current state of the work | At the end of a session, via `/handover` (rewritten in full, never appended) |
 | `README.md` | How to use the app | In the same commit as any user-visible behaviour change |
 
-When João switches sessions he runs `/handover`, a personal skill that rewrites `HANDOVER.md`, checks `AGENTS.md` and `STRUCTURE.md` are current, commits and gives him a kickoff message for the next session.
+`/handover` is a personal Copilot skill, not part of this repo: it rewrites `HANDOVER.md`, checks `AGENTS.md` and `STRUCTURE.md` are current, commits, and gives the user a kickoff message for the next session. If the user doesn't have it, update `HANDOVER.md` yourself when asked, keeping its sections: Goal, Where the code is, Latest changes, In progress, Next steps, Open questions, Watch out for. Use a header line with the date, branch, the last commit it describes, and whether that's pushed.
 
 ## Rules for changes
 
-- **Never break saved plans.** João's data lives only in browser storage and exported JSON files. Any change to the data shape must be upgraded in `normalizeState()` (see "Data model" in `STRUCTURE.md`), and the invariants listed there must keep holding.
-- **Don't reverse a decision** marked "(decision)" in `STRUCTURE.md` without asking João first.
+- **Never break saved plans.** Users' plans live only in browser storage and exported JSON files. Any change to the data shape must be upgraded in `normalizeState()` (see "Data model" in `STRUCTURE.md`), and the invariants listed there must keep holding.
+- **Don't reverse a decision** marked "(decision)" in `STRUCTURE.md` without asking the user first.
 - **Keep it dependency-free**: no build step, framework or `package.json` in the repo; the app must keep working by opening `index.html` directly.
 - Follow the existing patterns in `app.js` (`h()`, `openForm()`, `commit()`); see "How the code works" in `STRUCTURE.md`.
 
@@ -51,16 +51,16 @@ There is no test suite. Validate every change like this:
    ```
    mkdir -p /tmp/pa-test && cd /tmp/pa-test && npm init -y && npm i puppeteer-core@23
    ```
-   Launch with `executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'` and open `file://<repo>/index.html`. Seed or inspect `localStorage['planning-assistant:v2']` with `page.evaluate`, accept `confirm()` dialogs via `page.on('dialog', d => d.accept())`, fail on any `pageerror` or console error, and take a screenshot to check the layout. Delete the temp folder afterwards.
+   Launch with `executablePath` set to the installed Chrome (on macOS: `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`) and open `file://<repo>/index.html`. Seed or inspect `localStorage['planning-assistant:v2']` with `page.evaluate`, accept `confirm()` dialogs via `page.on('dialog', d => d.accept())`, fail on any `pageerror` or console error, and take a screenshot to check the layout. Delete the temp folder afterwards.
 3. Always include a run that loads data saved in the previous format, to prove migration still works.
 
 ## Git
 
-- Commits are by `joaoviriatosantos` with the GitHub no-reply email, already set in this repo's shared git config. Don't change the git identity.
+- Use the git identity already configured in the repository; don't change it.
 - Commit with a short imperative subject (e.g. "Add quarter and month bars above the sprints").
-- **No pull requests, no extra branches on GitHub (decision).** João is the only one working on this, so `main` is the only shared branch. Each session commits on its own local branch, as the app requires. When João says "push", bring in anything new on `main` (`git fetch && git rebase origin/main`), then publish straight to it: `git push origin HEAD:main`. Never push the session branch itself, and only push when João asks.
+- **No pull requests, no extra branches on GitHub (decision).** `main` is the only shared branch. Each session commits on its own local branch. When the user says "push", bring in anything new on `main` (`git fetch && git rebase origin/main`), then publish straight to it: `git push origin HEAD:main`. Never push the session branch itself, and only push when the user asks.
 - At the start of a session, bring the branch up to date with `main` (`git fetch && git merge --ff-only origin/main`).
 
-## Working with João
+## Working with the user
 
-João is a product owner, not a developer. Explain results in terms of what he'll see on the board, list any assumptions you made so he can correct them, and tell him how to open or refresh the app when something changes.
+The person you're working with may not be a developer. Explain results in terms of what they'll see on the board, list any assumptions you made so they can correct them, and tell them how to open or refresh the app when something changes.

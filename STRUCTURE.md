@@ -4,11 +4,11 @@ What the Planning Assistant does and how it's built. Keep this up to date whenev
 
 ## What it is
 
-A sprint planning board for a product owner (João) whose one team works across several products (GBS, GBM and TTS by default; more can be added in the app). Topics are listed by priority on the left, sprints run across the top, and story cards sit in the grid and are dragged between sprints and topics. It replaces a Jira Product Discovery calendar view for showing stakeholders the plan.
+A sprint planning board for one team that works across several products (a new board starts with three placeholder products; users rename, add and delete them in the app). Topics are listed by priority on the left, sprints run across the top, and story cards sit in the grid and are dragged between sprints and topics. It's a lightweight way to show stakeholders the plan, without a calendar view in a tool like Jira.
 
 ## Features
 
-Each feature lists how it behaves and where it lives in `app.js`. The behaviours marked **(decision)** were chosen by João; don't change them without asking.
+Each feature lists how it behaves and where it lives in `app.js`. The behaviours marked **(decision)** were chosen deliberately by the project owner; don't change them without asking.
 
 - **Views** (`renderViews`): the board opens on **All products** (decision); each product tab filters to that product's topics and stories. The current view is the `view` variable (`ALL` or a product id), not saved.
 - **Products** (`productForm`, `deleteProduct`, `productUsage`, `renderProductStyles`): user-managed. `+ Product` next to the tabs adds one (name up to 12 characters, unique, not "All"; colour suggested from `PRODUCT_COLOURS`) and switches to it. `Edit` appears on the selected product's tab to rename, recolour or delete. Deleting a product deletes its stories and the topics that belong only to it; shared topics just lose that product. The last product can't be deleted.
@@ -19,7 +19,7 @@ Each feature lists how it behaves and where it lives in `app.js`. The behaviours
 - **Stories** (`storyForm`, `storyCard`, `storyCell`, `moveStory`): cards with a short name and points. Every story is in a sprint: there is no backlog (decision). Dragging onto another topic keeps the story's product if that topic has it, otherwise it takes the topic's first product (`productFor`). Stories without a topic sit in the "No topic" row.
 - **Settings** (`settingsForm`): the Jira base URL.
 - **Export / Import** (`exportData`, `importData`): the whole plan as JSON; import replaces everything after a confirmation.
-- **Demo data** (`loadDemo`): offered on the empty board; four sprints of sample topics and stories for GBS, GBM and TTS (re-adds any of those products that were deleted).
+- **Demo data** (`loadDemo`): offered on the empty board; four sprints of sample topics and stories across the three default products (re-adds any of them that were deleted).
 
 ## Files
 
@@ -49,7 +49,7 @@ Saved in `localStorage` under `planning-assistant:v2` (`planning-assistant:v1` i
 
 Invariants:
 - Topics are stored as `epics` and stories reference `epicId`, for compatibility with older plans; only the UI says "topic".
-- Products have a stable `id` (what topics and stories reference) and an editable `name` and `color`. Defaults use `GBS`/`GBM`/`TTS` as ids; new ones get a random `uid()`. Display names with `productName(id)`, never the raw id. There is always at least one product; plans without a `products` list get the three defaults.
+- Products have a stable `id` (what topics and stories reference) and an editable `name` and `color`. The defaults (`DEFAULT_PRODUCTS`) are Product A, B and C; new ones get a random `uid()`. Display names with `productName(id)`, never the raw id. There is always at least one product. Plans saved without a `products` list get one rebuilt from the product ids their topics and stories use (`productsInUse`), named after those ids. A plan with no products gets the defaults.
 - One team, one set of sprints: capacity is per sprint, not per product.
 - A topic has one or more products; a story has exactly one, which must be one of its topic's products. Stories without a topic have `epicId: null`.
 - Every story is in a sprint; `scheduleOrphans()` enforces this on every commit.

@@ -3,9 +3,9 @@
 const STORAGE_KEY = 'planning-assistant:v2';
 const LEGACY_STORAGE_KEY = 'planning-assistant:v1';
 const DEFAULT_PRODUCTS = [
-  { id: 'GBS', name: 'GBS', color: '#0969da' },
-  { id: 'GBM', name: 'GBM', color: '#8250df' },
-  { id: 'TTS', name: 'TTS', color: '#1a7f37' },
+  { id: 'product-a', name: 'Product A', color: '#0969da' },
+  { id: 'product-b', name: 'Product B', color: '#8250df' },
+  { id: 'product-c', name: 'Product C', color: '#1a7f37' },
 ];
 // Suggested colours for new products, used in order until each is taken.
 const PRODUCT_COLOURS = ['#0969da', '#8250df', '#1a7f37', '#bc4c00', '#bf3989', '#1b7c83', '#9a6700', '#cf222e', '#6e7781'];
@@ -25,9 +25,7 @@ function emptyState() {
   return { jiraBaseUrl: '', products: defaultProducts(), sprints: [], epics: [], stories: [] };
 }
 
-// Plans saved before products were editable have no product list: they used GBS, GBM and TTS.
 function normalizeProducts(list) {
-  if (!Array.isArray(list)) return defaultProducts();
   const out = [];
   for (const p of list) {
     const id = typeof p?.id === 'string' ? p.id.trim() : '';
@@ -39,13 +37,23 @@ function normalizeProducts(list) {
   return out.length ? out : defaultProducts();
 }
 
+// Plans saved before products were editable have no product list, only product ids on topics and
+// stories. Rebuild the list from those ids, in the order they first appear, named after the id.
+function productsInUse(s) {
+  const ids = [];
+  const add = (id) => { if (typeof id === 'string' && id.trim() && !ids.includes(id.trim())) ids.push(id.trim()); };
+  s.epics.forEach((e) => (Array.isArray(e.products) ? e.products : [e.product]).forEach(add));
+  s.stories.forEach((st) => add(st.product));
+  return ids.length ? normalizeProducts(ids.map((id) => ({ id }))) : defaultProducts();
+}
+
 // v1 stored separate sprints/epics/stories per product. Sprints with identical dates are merged.
 function migrateV1(old) {
   const s = emptyState();
   const sprintByDates = new Map();
-  for (const { id: product } of DEFAULT_PRODUCTS) {
-    const p = old.products?.[product];
-    if (!p) continue;
+  s.products = normalizeProducts(Object.keys(old.products).map((id) => ({ id })));
+  for (const { id: product } of s.products) {
+    const p = old.products[product];
     if (!s.jiraBaseUrl && p.jiraBaseUrl) s.jiraBaseUrl = p.jiraBaseUrl;
     const sprintIds = new Map();
     for (const sprint of p.sprints || []) {
@@ -70,7 +78,7 @@ function normalizeState(raw) {
   if (raw && raw.products && !raw.sprints) raw = migrateV1(raw);
   const s = { ...emptyState(), ...(raw || {}) };
   for (const k of ['sprints', 'epics', 'stories']) if (!Array.isArray(s[k])) s[k] = [];
-  s.products = normalizeProducts(s.products);
+  s.products = Array.isArray(raw?.products) ? normalizeProducts(raw.products) : productsInUse(s);
   const ids = s.products.map((p) => p.id);
   s.epics.forEach((e) => {
     // Older data stored a single `product` per topic.
@@ -421,7 +429,7 @@ function productForm(product) {
         label: 'Product name',
         value: product?.name,
         required: true,
-        placeholder: 'e.g. GBM',
+        placeholder: 'e.g. Mobile',
         hint: `Short name shown on the tabs, topics and story cards (up to ${MAX_PRODUCT_NAME} characters).`,
       },
       { name: 'color', label: 'Colour', type: 'color', value: product?.color ?? nextProductColour() },
@@ -547,7 +555,7 @@ function epicForm(epic) {
         name: 'jira',
         label: 'Jira key or link (optional)',
         value: epic?.jira,
-        placeholder: 'GBS-123 or https://…/browse/GBS-123',
+        placeholder: 'ABC-123 or https://…/browse/ABC-123',
         hint: state.jiraBaseUrl ? null : 'Tip: set the Jira base URL in Settings to link by key only.',
       },
     ],
@@ -953,7 +961,7 @@ function settingsForm() {
         type: 'url',
         value: state.jiraBaseUrl,
         placeholder: 'https://yourcompany.atlassian.net',
-        hint: 'Used to turn Jira keys like GBS-123 into links.',
+        hint: 'Used to turn Jira keys like ABC-123 into links.',
       },
     ],
     onSave: (d) => {
@@ -998,7 +1006,7 @@ function loadDemo() {
       capacity: 40,
     });
   });
-  // The demo uses GBS, GBM and TTS, re-adding any of them that were renamed or deleted.
+  // The demo uses the default products, re-adding any of them that were renamed or deleted.
   const demoProduct = (id) => {
     const def = DEFAULT_PRODUCTS.find((p) => p.id === id);
     const found = state.products.find((p) => p.name.toLowerCase() === def.name.toLowerCase())
@@ -1008,14 +1016,14 @@ function loadDemo() {
     state.products.push({ ...def, color: taken ? nextProductColour() : def.color });
     return id;
   };
-  const [GBS, GBM, TTS] = DEFAULT_PRODUCTS.map((p) => demoProduct(p.id));
+  const [A, B, C] = DEFAULT_PRODUCTS.map((p) => demoProduct(p.id));
   const epic = (name, products, jira) => ({ id: uid(), name, products, jira });
   state.epics = [
-    epic('Regulatory reporting update', [GBS], 'GBS-101'),
-    epic('Checkout performance', [GBM], 'GBM-87'),
-    epic('New onboarding flow', [TTS], 'TTS-112'),
-    epic('Payments provider migration', [GBS, GBM], 'GBS-120'),
-    epic('Promotions engine', [GBM], 'GBM-95'),
+    epic('Reporting update', [A], 'DEMO-101'),
+    epic('Checkout performance', [B], 'DEMO-87'),
+    epic('New onboarding flow', [C], 'DEMO-112'),
+    epic('Payments provider migration', [A, B], 'DEMO-120'),
+    epic('Promotions engine', [B], 'DEMO-95'),
   ];
   const [e1, e2, e3, e4, e5] = state.epics.map((e) => e.id);
   const [s1, s2, s3, s4] = state.sprints.map((s) => s.id);
@@ -1027,12 +1035,12 @@ function loadDemo() {
     { title: 'Cache basket totals', points: 8, epicId: e2, sprintId: s2 },
     { title: 'Lazy-load payment SDK', points: 5, epicId: e2, sprintId: s2 },
     { title: 'Welcome screens', points: 5, epicId: e3, sprintId: s2 },
-    { title: 'KYC step redesign', points: 13, epicId: e3, sprintId: s3 },
+    { title: 'Sign-up step redesign', points: 13, epicId: e3, sprintId: s3 },
     { title: 'Onboarding analytics', points: 3, epicId: e3, sprintId: s4 },
     { title: 'Provider sandbox setup', points: 5, epicId: e4, sprintId: s3 },
-    { title: 'Dual-run payments', points: 13, epicId: e4, product: GBM, sprintId: s4 },
+    { title: 'Dual-run payments', points: 13, epicId: e4, product: B, sprintId: s4 },
     { title: 'Promo rules API', points: 8, epicId: e5, sprintId: s4 },
-    { title: 'Tech debt: logging', points: 2, epicId: null, product: TTS, sprintId: s3 },
+    { title: 'Tech debt: logging', points: 2, epicId: null, product: C, sprintId: s3 },
   ].map((s) => ({ id: uid(), ...s, product: s.product || epicById(s.epicId).products[0] }));
   view = ALL;
   commit();
