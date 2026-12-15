@@ -446,9 +446,7 @@ function productForm(product) {
       if (product) {
         Object.assign(product, { name, color });
       } else {
-        const id = uid();
-        state.products.push({ id, name, color });
-        view = id;
+        state.products.push({ id: uid(), name, color });
       }
     },
     onDelete: canDelete && (() => deleteProduct(product.id)),
