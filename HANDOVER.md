@@ -1,12 +1,12 @@
 # Handover
 
-_Last updated: 2026-12-15 14:53 · built on `a9cc638` · committed in the session worktree, not yet pushed to `main`_
+_Last updated: 2026-12-15 14:53 · built on `a9cc638` · pushed to `main`_
 
 ## Goal
 Make sprint planning quicker: work out each sprint's capacity from the team instead of guessing a number. Keep the board generic: no specific people, teams or products in the repo.
 
 ## Where the code is
-- `main` is the only shared branch (see "Git" in AGENTS.md). `main` has everything below except `a9cc638`, which goes to `main` when the user says "push". There are no other branches on GitHub.
+- `main` is the only shared branch (see "Git" in AGENTS.md). `main` has everything below. There are no other branches on GitHub.
 
 ## Latest changes
 - App icon (`icon.svg`): a dark tile with staggered roadmap bars in blue, purple and green and a dotted "today" line, chosen by the user from three options. It's the browser-tab icon and sits before the name in the toolbar (`a9cc638`).
