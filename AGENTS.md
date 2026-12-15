@@ -1,16 +1,23 @@
 # AGENTS.md
 
-Guidance for AI agents (and humans) picking up work on this repository. Read this first, then `README.md` for the user-facing behaviour.
+Guidance for AI agents (and humans) picking up work on this repository. Read `HANDOVER.md` first (see "Start here"), then this file, then `README.md` for the user-facing behaviour.
 
 ## What this is
 
 A sprint planning board for a product owner (João) whose one team works across several products (GBS, GBM, TTS by default; more can be added in the app). Topics are listed by priority on the left, sprints run across the top, and story cards sit in the grid and are dragged between sprints and topics. It replaces a Jira Product Discovery calendar view for showing stakeholders the plan.
 
-## Before you start
+## Start here
 
-- `main` may lag behind. If `app.js` is missing or looks old, the latest work is probably on an unmerged feature branch: run `git fetch && git branch -a` and `git log --oneline --all` before building anything, and base your work on the newest branch rather than starting over.
+1. **Read `HANDOVER.md`** (repo root): it describes where the work currently stands, what the last session did and the next steps. This file (`AGENTS.md`) holds the durable rules; `HANDOVER.md` holds the current state.
+2. **Make sure it's the newest handover.** New sessions usually start from `main`, which may lag behind unmerged feature branches. Run `git fetch && git log --all -1 --format='%h %cr %D' -- HANDOVER.md`; if a newer `HANDOVER.md` is on another branch, read it with `git show <ref>:HANDOVER.md` and bring that branch into yours (`git merge --ff-only <branch>`) before building anything. Also check `git branch -a` if `app.js` is missing or looks old.
+3. If the branch has moved on since the handover was written, trust git over the file.
+
+## Keeping the handover current
+
+- When João switches sessions he runs `/handover` (a personal skill). It rewrites `HANDOVER.md` in full, promotes lasting learnings to this file, commits both and gives him a kickoff message for the next session.
+- `HANDOVER.md` is rewritten, never appended to: it only describes the present. If something will still be true in a month, put it here instead.
 - Keep `README.md` in sync with any behaviour change; it is the user's manual.
-- Keep this file up to date when you learn something the next session will need (new conventions, decisions, gotchas).
+- Update this file when you learn something the next session will need (new conventions, decisions, gotchas).
 
 ## Stack and layout
 
