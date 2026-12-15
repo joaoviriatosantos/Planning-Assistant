@@ -828,7 +828,6 @@ function renderViews() {
       onClick: () => productForm(current),
     }, 'Edit')] : []),
   );
-  document.title = `${view === ALL ? 'All products' : productName(view)} · Planning Assistant`;
 }
 
 function loadBlock(sprintStories, capacity) {
