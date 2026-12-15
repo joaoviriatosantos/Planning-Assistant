@@ -664,7 +664,7 @@ function epicForm(epic) {
         label: 'Products',
         type: 'checks',
         options: productOptions(),
-        value: epic?.products ?? [view === ALL ? productIds()[0] : view],
+        value: epic?.products ?? [],
       },
       {
         name: 'jira',
