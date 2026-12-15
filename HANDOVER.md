@@ -1,12 +1,12 @@
 # Handover
 
-_Last updated: 2026-12-15 14:45 · built on `d213a31` · committed in the session worktree, not yet pushed to `main`_
+_Last updated: 2026-12-15 14:45 · built on `d213a31` · pushed to `main`_
 
 ## Goal
 Make sprint planning quicker: work out each sprint's capacity from the team instead of guessing a number. Keep the board generic: no specific people, teams or products in the repo.
 
 ## Where the code is
-- `main` is the only shared branch (see "Git" in AGENTS.md). `0b7dd7f`, `d92ed7a` and `d213a31` are committed on the session branch and go to `main` when the user says "push". There are no other branches on GitHub.
+- `main` is the only shared branch (see "Git" in AGENTS.md). `main` has everything below. There are no other branches on GitHub.
 
 ## Latest changes
 - Capacity calculator: a `Calculate` link next to each sprint's capacity asks for points per team member, team size and each developer's days off, then sets the capacity to ⌊Σ points × available days ÷ working days⌋. Working days are Monday to Friday. The inputs are saved per sprint (`sprint.capacityCalc`) and carried to the next sprint with zero days off (`d92ed7a`).
