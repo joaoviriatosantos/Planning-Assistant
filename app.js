@@ -892,12 +892,18 @@ function sprintHeader(sprint) {
   );
 }
 
+// Shown under the lowest topic (or on "No topic" when the view has none); new topics go to the bottom of the list.
+function addEpicButton() {
+  return h('button', { type: 'button', class: 'add', draggable: 'false', onClick: () => epicForm(null) }, '+ topic');
+}
+
 function epicCell(epic, index, visible) {
   if (!epic) {
     return h('div', { class: 'epic no-epic' },
       h('span', { class: 'handle' }),
       h('span', {}),
       h('span', {}, 'No topic'),
+      visible.length === 0 && addEpicButton(),
     );
   }
 
@@ -951,6 +957,7 @@ function epicCell(epic, index, visible) {
         }, '▼'),
       ),
     ),
+    index === visible.length - 1 && addEpicButton(),
   );
   return el;
 }

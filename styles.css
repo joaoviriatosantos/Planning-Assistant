@@ -258,6 +258,16 @@ button.link.calc { font-size: 12px; font-weight: 500; color: var(--accent); }
   padding: 2px;
 }
 .cell:hover .add { visibility: visible; }
+.epic .add {
+  grid-column: 1 / -1;
+  visibility: hidden;
+  border-style: dashed;
+  color: var(--muted);
+  background: transparent;
+  font-size: 12px;
+  padding: 2px;
+}
+.epic:hover .add { visibility: visible; }
 
 .card {
   background: var(--surface);
