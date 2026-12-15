@@ -2,23 +2,48 @@
 
 const STORAGE_KEY = 'planning-assistant:v2';
 const LEGACY_STORAGE_KEY = 'planning-assistant:v1';
-const PRODUCTS = ['GBS', 'GBM', 'TTS'];
+const DEFAULT_PRODUCTS = [
+  { id: 'GBS', name: 'GBS', color: '#0969da' },
+  { id: 'GBM', name: 'GBM', color: '#8250df' },
+  { id: 'TTS', name: 'TTS', color: '#1a7f37' },
+];
+// Suggested colours for new products, used in order until each is taken.
+const PRODUCT_COLOURS = ['#0969da', '#8250df', '#1a7f37', '#bc4c00', '#bf3989', '#1b7c83', '#9a6700', '#cf222e', '#6e7781'];
+const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
+const MAX_PRODUCT_NAME = 12;
 const ALL = 'ALL';
 
 // ---------- State ----------
-// One team, one set of sprints (with team capacity). Topics (stored as `epics`) belong to one or
+// One team, one set of sprints (with team capacity). Products have a stable `id` (what topics and
+// stories reference) plus an editable name and colour. Topics (stored as `epics`) belong to one or
 // more products and are kept in a single global priority order; each story belongs to one
 // product, which is always one of its topic's products.
 
+const defaultProducts = () => DEFAULT_PRODUCTS.map((p) => ({ ...p }));
+
 function emptyState() {
-  return { jiraBaseUrl: '', sprints: [], epics: [], stories: [] };
+  return { jiraBaseUrl: '', products: defaultProducts(), sprints: [], epics: [], stories: [] };
+}
+
+// Plans saved before products were editable have no product list: they used GBS, GBM and TTS.
+function normalizeProducts(list) {
+  if (!Array.isArray(list)) return defaultProducts();
+  const out = [];
+  for (const p of list) {
+    const id = typeof p?.id === 'string' ? p.id.trim() : '';
+    if (!id || out.some((o) => o.id === id)) continue;
+    const name = (typeof p.name === 'string' && p.name.trim()) || id;
+    const color = HEX_COLOUR.test(p.color) ? p.color : PRODUCT_COLOURS[out.length % PRODUCT_COLOURS.length];
+    out.push({ id, name, color });
+  }
+  return out.length ? out : defaultProducts();
 }
 
 // v1 stored separate sprints/epics/stories per product. Sprints with identical dates are merged.
 function migrateV1(old) {
   const s = emptyState();
   const sprintByDates = new Map();
-  for (const product of PRODUCTS) {
+  for (const { id: product } of DEFAULT_PRODUCTS) {
     const p = old.products?.[product];
     if (!p) continue;
     if (!s.jiraBaseUrl && p.jiraBaseUrl) s.jiraBaseUrl = p.jiraBaseUrl;
@@ -45,11 +70,13 @@ function normalizeState(raw) {
   if (raw && raw.products && !raw.sprints) raw = migrateV1(raw);
   const s = { ...emptyState(), ...(raw || {}) };
   for (const k of ['sprints', 'epics', 'stories']) if (!Array.isArray(s[k])) s[k] = [];
+  s.products = normalizeProducts(s.products);
+  const ids = s.products.map((p) => p.id);
   s.epics.forEach((e) => {
     // Older data stored a single `product` per topic.
     const list = Array.isArray(e.products) ? e.products : [e.product];
-    e.products = PRODUCTS.filter((p) => list.includes(p));
-    if (!e.products.length) e.products = [PRODUCTS[0]];
+    e.products = ids.filter((p) => list.includes(p));
+    if (!e.products.length) e.products = [ids[0]];
     delete e.product;
   });
   s.stories.forEach((st) => {
@@ -58,11 +85,11 @@ function normalizeState(raw) {
       if (!epic.products.includes(st.product)) st.product = epic.products[0];
     } else {
       st.epicId = null;
-      if (!PRODUCTS.includes(st.product)) st.product = PRODUCTS[0];
+      if (!ids.includes(st.product)) st.product = ids[0];
     }
   });
   scheduleOrphans(s);
-  return { jiraBaseUrl: s.jiraBaseUrl, sprints: s.sprints, epics: s.epics, stories: s.stories };
+  return { jiraBaseUrl: s.jiraBaseUrl, products: s.products, sprints: s.sprints, epics: s.epics, stories: s.stories };
 }
 
 // The sprint new or unscheduled stories go to: the current/next sprint, else the latest one.
@@ -108,6 +135,9 @@ const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(3
 const inView = (item) => view === ALL || item.product === view;
 const visibleEpics = () => state.epics.filter((e) => view === ALL || e.products.includes(view));
 const epicById = (id) => state.epics.find((e) => e.id === id);
+const productIds = () => state.products.map((p) => p.id);
+const productById = (id) => state.products.find((p) => p.id === id);
+const productName = (id) => productById(id)?.name ?? id;
 
 // The product a story gets in a topic: the preferred one if the topic has it, else the current view's, else the topic's first.
 function productFor(epic, preferred) {
@@ -215,7 +245,7 @@ function timelineSegments(sprints) {
   return { months: months.map(place).filter(visible), quarters: quarters.map(place).filter(visible) };
 }
 
-const productBadge = (product) => h('span', { class: 'badge', dataset: { product } }, product);
+const productBadge = (product) => h('span', { class: 'badge', dataset: { product } }, productName(product));
 
 const JIRA_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
 
@@ -311,20 +341,20 @@ function openForm({ title, fields, onSave, onDelete, deleteLabel = 'Delete', del
   dialog.showModal();
 }
 
-const productOptions = () => PRODUCTS.map((p) => ({ value: p, label: p }));
+const productOptions = () => state.products.map((p) => ({ value: p.id, label: p.name }));
 
 // Topics are stored as `epics` (and stories' `epicId`) to keep saved plans and exports compatible.
-// Topic select values are "<topic id>|<PRODUCT>", or "none|<PRODUCT>" for a story without a topic;
+// Topic select values are "<topic id>|<product id>", or "none|<product id>" for a story without a topic;
 // a topic shared by several products is listed under each of them.
 const epicValue = (epicId, product) => `${epicId || 'none'}|${product}`;
 
 function epicOptions() {
-  const products = view === ALL ? PRODUCTS : [view];
+  const products = view === ALL ? productIds() : [view];
   return products.flatMap((product) => [
     ...state.epics
       .filter((e) => e.products.includes(product))
-      .map((e) => ({ value: epicValue(e.id, product), label: e.name, group: product })),
-    { value: epicValue(null, product), label: 'No topic', group: product },
+      .map((e) => ({ value: epicValue(e.id, product), label: e.name, group: productName(product) })),
+    { value: epicValue(null, product), label: 'No topic', group: productName(product) },
   ]);
 }
 
@@ -336,6 +366,97 @@ function parsePoints(v) {
   if (v === '' || v == null) return 0;
   const n = Number(v);
   return Number.isFinite(n) && n >= 0 ? n : NaN;
+}
+
+// ---------- Product ----------
+
+function nextProductColour() {
+  const used = new Set(state.products.map((p) => p.color.toLowerCase()));
+  return PRODUCT_COLOURS.find((c) => !used.has(c)) || PRODUCT_COLOURS[state.products.length % PRODUCT_COLOURS.length];
+}
+
+// Deleting a product deletes its stories and the topics that only it has; shared topics keep their other products.
+function productUsage(id) {
+  const ownTopics = state.epics.filter((e) => e.products.length === 1 && e.products[0] === id);
+  return {
+    ownTopics,
+    sharedTopics: state.epics.filter((e) => e.products.length > 1 && e.products.includes(id)),
+    stories: state.stories.filter((s) => s.product === id),
+  };
+}
+
+function deleteProduct(id) {
+  const { ownTopics } = productUsage(id);
+  const gone = new Set(ownTopics.map((e) => e.id));
+  state.products = state.products.filter((p) => p.id !== id);
+  state.epics = state.epics.filter((e) => !gone.has(e.id));
+  state.epics.forEach((e) => { e.products = e.products.filter((p) => p !== id); });
+  state.stories = state.stories.filter((s) => s.product !== id);
+  if (view === id) view = ALL;
+}
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+function deleteProductMessage(product) {
+  const { ownTopics, sharedTopics, stories } = productUsage(product.id);
+  const lost = [
+    ownTopics.length && plural(ownTopics.length, 'topic', 'topics'),
+    stories.length && plural(stories.length, 'story', 'stories'),
+  ].filter(Boolean);
+  let msg = `Delete product "${product.name}"?`;
+  if (lost.length) msg += ` Its ${lost.join(' and ')} will be deleted too.`;
+  if (sharedTopics.length) {
+    msg += ` ${plural(sharedTopics.length, 'shared topic stays', 'shared topics stay')} with the other products.`;
+  }
+  return msg;
+}
+
+function productForm(product) {
+  const canDelete = product && state.products.length > 1;
+  openForm({
+    title: product ? `Edit ${product.name}` : 'New product',
+    fields: [
+      {
+        name: 'name',
+        label: 'Product name',
+        value: product?.name,
+        required: true,
+        placeholder: 'e.g. GBM',
+        hint: `Short name shown on the tabs, topics and story cards (up to ${MAX_PRODUCT_NAME} characters).`,
+      },
+      { name: 'color', label: 'Colour', type: 'color', value: product?.color ?? nextProductColour() },
+    ],
+    onSave: (d) => {
+      const name = d.name.trim();
+      if (!name) return 'Enter a product name.';
+      if (name.length > MAX_PRODUCT_NAME) return `Keep the name to ${MAX_PRODUCT_NAME} characters or fewer.`;
+      if (['all', 'all products'].includes(name.toLowerCase())) return `"${name}" is reserved for the combined view.`;
+      if (state.products.some((p) => p !== product && p.name.toLowerCase() === name.toLowerCase())) {
+        return `There's already a product called "${name}".`;
+      }
+      const color = HEX_COLOUR.test(d.color) ? d.color.toLowerCase() : nextProductColour();
+      if (product) {
+        Object.assign(product, { name, color });
+      } else {
+        const id = uid();
+        state.products.push({ id, name, color });
+        view = id;
+      }
+    },
+    onDelete: canDelete && (() => deleteProduct(product.id)),
+    deleteConfirm: canDelete && deleteProductMessage(product),
+  });
+}
+
+// Product colours are user-defined, so their CSS is generated rather than written in styles.css.
+function renderProductStyles() {
+  let style = document.getElementById('product-colours');
+  if (!style) {
+    style = h('style', { id: 'product-colours' });
+    document.head.append(style);
+  }
+  style.textContent = state.products.map((p) => `[data-product="${CSS.escape(p.id)}"] {`
+    + ` --product: ${p.color}; --product-soft: color-mix(in srgb, ${p.color} 14%, #fff); }`).join('\n');
 }
 
 // ---------- Sprint ----------
@@ -420,7 +541,7 @@ function epicForm(epic) {
         label: 'Products',
         type: 'checks',
         options: productOptions(),
-        value: epic?.products ?? [view === ALL ? PRODUCTS[0] : view],
+        value: epic?.products ?? [view === ALL ? productIds()[0] : view],
       },
       {
         name: 'jira',
@@ -431,7 +552,7 @@ function epicForm(epic) {
       },
     ],
     onSave: (d) => {
-      const products = PRODUCTS.filter((p) => d.products.includes(p));
+      const products = productIds().filter((p) => d.products.includes(p));
       if (!products.length) return 'Pick at least one product.';
       const data = { name: d.name.trim(), products, jira: d.jira.trim() };
       if (epic) {
@@ -472,7 +593,7 @@ function storyForm(story, defaults = {}) {
   const defaultEpic = epicById(defaults.epicId);
   const defaultProduct = defaultEpic
     ? productFor(defaultEpic, defaults.product)
-    : defaults.product || (view === ALL ? PRODUCTS[0] : view);
+    : defaults.product || (view === ALL ? productIds()[0] : view);
   openForm({
     title: story ? 'Edit story' : 'New story',
     fields: [
@@ -496,8 +617,9 @@ function storyForm(story, defaults = {}) {
     onSave: (d) => {
       const points = parsePoints(d.points);
       if (Number.isNaN(points)) return 'Story points must be a positive number.';
-      const [epicKey, product] = d.epic.split('|');
-      const epic = epicById(epicKey);
+      const sep = d.epic.indexOf('|');
+      const epic = epicById(d.epic.slice(0, sep));
+      const product = d.epic.slice(sep + 1);
       const data = {
         title: d.title.trim(),
         points,
@@ -563,22 +685,35 @@ function cardBeforeId(cell, y) {
 // ---------- Rendering ----------
 
 function renderViews() {
+  if (view !== ALL && !productById(view)) view = ALL;
   const nav = document.getElementById('products');
-  nav.replaceChildren(...[ALL, ...PRODUCTS].map((v) => h('button', {
-    type: 'button',
-    'aria-pressed': String(v === view),
-    dataset: v === ALL ? {} : { product: v },
-    onClick: () => {
-      view = v;
-      render();
-    },
-  }, v !== ALL && h('span', { class: 'dot' }), v === ALL ? 'All products' : v)));
-  document.title = `${view === ALL ? 'All products' : view} · Planning Assistant`;
+  const current = productById(view);
+  nav.replaceChildren(
+    ...[ALL, ...productIds()].map((v) => h('button', {
+      type: 'button',
+      'aria-pressed': String(v === view),
+      dataset: v === ALL ? {} : { product: v },
+      onClick: () => {
+        view = v;
+        render();
+      },
+    }, v !== ALL && h('span', { class: 'dot' }), v === ALL ? 'All products' : productName(v))),
+    ...[
+      current && h('button', {
+        type: 'button',
+        class: 'product-action',
+        title: `Rename, recolour or delete ${current.name}`,
+        onClick: () => productForm(current),
+      }, 'Edit'),
+      h('button', { type: 'button', class: 'product-action', title: 'Add a product', onClick: () => productForm(null) }, '+ Product'),
+    ].filter(Boolean),
+  );
+  document.title = `${view === ALL ? 'All products' : productName(view)} · Planning Assistant`;
 }
 
 function loadBlock(sprintStories, capacity) {
   const used = sumPoints(sprintStories);
-  const byProduct = PRODUCTS
+  const byProduct = productIds()
     .map((product) => ({ product, pts: sumPoints(sprintStories.filter((s) => s.product === product)) }))
     .filter((x) => x.pts > 0);
   const scale = Math.max(capacity || 0, used) || 1;
@@ -592,7 +727,7 @@ function loadBlock(sprintStories, capacity) {
   // The bar is always team load; segments show each product's share.
   return h('div', { class: `load ${cls}` },
     summary,
-    h('div', { class: 'bar', title: byProduct.map((x) => `${x.product}: ${fmtPoints(x.pts)} pts`).join('\n') },
+    h('div', { class: 'bar', title: byProduct.map((x) => `${productName(x.product)}: ${fmtPoints(x.pts)} pts`).join('\n') },
       byProduct.map((x) => h('span', {
         dataset: { product: x.product },
         class: view === ALL || x.product === view ? '' : 'faded',
@@ -601,7 +736,7 @@ function loadBlock(sprintStories, capacity) {
     ),
     byProduct.length > 0 && h('div', { class: 'breakdown' },
       byProduct.map((x) => h('span', { class: view !== ALL && x.product !== view ? 'faded' : '' },
-        h('span', { class: 'dot', dataset: { product: x.product } }), `${x.product} ${fmtPoints(x.pts)}`))),
+        h('span', { class: 'dot', dataset: { product: x.product } }), `${productName(x.product)} ${fmtPoints(x.pts)}`))),
   );
 }
 
@@ -645,7 +780,7 @@ function epicCell(epic, index, visible) {
   const link = epicLink(epic);
   const shared = epic.products.length > 1;
   const stripe = epic.products
-    .map((p, i, all) => `var(--c-${p}) ${(i / all.length) * 100}% ${((i + 1) / all.length) * 100}%`)
+    .map((p, i, all) => `${productById(p).color} ${(i / all.length) * 100}% ${((i + 1) / all.length) * 100}%`)
     .join(', ');
   const el = h('div', {
     class: shared ? 'epic shared' : 'epic',
@@ -701,7 +836,7 @@ function storyCard(story, showProduct) {
     class: 'card',
     draggable: 'true',
     tabindex: '0',
-    title: `${story.product} · drag to move · click to edit`,
+    title: `${productName(story.product)} · drag to move · click to edit`,
     dataset: { id: story.id, product: story.product },
     onDragstart: (e) => {
       e.stopPropagation();
@@ -781,7 +916,7 @@ function renderBoard() {
   const cells = [
     h('div', { class: `head corner${sprints.length ? ' with-timeline' : ''}` },
       h('div', {},
-        h('div', { class: 'title' }, view === ALL ? 'All topics' : `${view} topics`),
+        h('div', { class: 'title' }, view === ALL ? 'All topics' : `${productName(view)} topics`),
         h('div', { class: 'hint' }, 'By priority · drag ⋮⋮ to reorder'),
       ),
     ),
@@ -801,6 +936,7 @@ function renderBoard() {
 }
 
 function render() {
+  renderProductStyles();
   renderViews();
   renderBoard();
 }
@@ -827,7 +963,7 @@ function settingsForm() {
 }
 
 function exportData() {
-  const blob = new Blob([JSON.stringify({ version: 2, ...state }, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ version: 3, ...state }, null, 2)], { type: 'application/json' });
   const a = h('a', { href: URL.createObjectURL(blob), download: `planning-assistant-${todayISO()}.json` });
   document.body.append(a);
   a.click();
@@ -862,13 +998,24 @@ function loadDemo() {
       capacity: 40,
     });
   });
+  // The demo uses GBS, GBM and TTS, re-adding any of them that were renamed or deleted.
+  const demoProduct = (id) => {
+    const def = DEFAULT_PRODUCTS.find((p) => p.id === id);
+    const found = state.products.find((p) => p.name.toLowerCase() === def.name.toLowerCase())
+      || productById(id);
+    if (found) return found.id;
+    const taken = state.products.some((p) => p.color.toLowerCase() === def.color);
+    state.products.push({ ...def, color: taken ? nextProductColour() : def.color });
+    return id;
+  };
+  const [GBS, GBM, TTS] = DEFAULT_PRODUCTS.map((p) => demoProduct(p.id));
   const epic = (name, products, jira) => ({ id: uid(), name, products, jira });
   state.epics = [
-    epic('Regulatory reporting update', ['GBS'], 'GBS-101'),
-    epic('Checkout performance', ['GBM'], 'GBM-87'),
-    epic('New onboarding flow', ['TTS'], 'TTS-112'),
-    epic('Payments provider migration', ['GBS', 'GBM'], 'GBS-120'),
-    epic('Promotions engine', ['GBM'], 'GBM-95'),
+    epic('Regulatory reporting update', [GBS], 'GBS-101'),
+    epic('Checkout performance', [GBM], 'GBM-87'),
+    epic('New onboarding flow', [TTS], 'TTS-112'),
+    epic('Payments provider migration', [GBS, GBM], 'GBS-120'),
+    epic('Promotions engine', [GBM], 'GBM-95'),
   ];
   const [e1, e2, e3, e4, e5] = state.epics.map((e) => e.id);
   const [s1, s2, s3, s4] = state.sprints.map((s) => s.id);
@@ -883,9 +1030,9 @@ function loadDemo() {
     { title: 'KYC step redesign', points: 13, epicId: e3, sprintId: s3 },
     { title: 'Onboarding analytics', points: 3, epicId: e3, sprintId: s4 },
     { title: 'Provider sandbox setup', points: 5, epicId: e4, sprintId: s3 },
-    { title: 'Dual-run payments', points: 13, epicId: e4, product: 'GBM', sprintId: s4 },
+    { title: 'Dual-run payments', points: 13, epicId: e4, product: GBM, sprintId: s4 },
     { title: 'Promo rules API', points: 8, epicId: e5, sprintId: s4 },
-    { title: 'Tech debt: logging', points: 2, epicId: null, product: 'TTS', sprintId: s3 },
+    { title: 'Tech debt: logging', points: 2, epicId: null, product: TTS, sprintId: s3 },
   ].map((s) => ({ id: uid(), ...s, product: s.product || epicById(s.epicId).products[0] }));
   view = ALL;
   commit();
