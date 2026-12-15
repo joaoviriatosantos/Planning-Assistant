@@ -30,10 +30,10 @@ Each file has one job; don't duplicate content between them.
 |---|---|---|
 | `AGENTS.md` | Rules for working on the repo | A new rule, convention or verified command is agreed |
 | `STRUCTURE.md` | What the app does and how it's built | In the same commit as any change to features, data model or code layout |
-| `HANDOVER.md` | Current state of the work | At the end of a session, via `/handover` (rewritten in full, never appended) |
+| `HANDOVER.md` | Current state of the work | Before every push to `main` and at the end of a session, via `/handover` (rewritten in full, never appended) |
 | `README.md` | How to use the app | In the same commit as any user-visible behaviour change |
 
-`/handover` is a personal Copilot skill, not part of this repo: it rewrites `HANDOVER.md`, checks `AGENTS.md` and `STRUCTURE.md` are current, commits, and gives the user a kickoff message for the next session. If the user doesn't have it, update `HANDOVER.md` yourself when asked, keeping its sections: Goal, Where the code is, Latest changes, In progress, Next steps, Open questions, Watch out for. Use a header line with the date, branch, the last commit it describes, and whether that's pushed.
+`/handover` is a personal Copilot skill, not part of this repo: it rewrites `HANDOVER.md`, checks `AGENTS.md` and `STRUCTURE.md` are current, commits, and gives the user a kickoff message for the next session. If the user doesn't have it, update `HANDOVER.md` yourself before every push and when asked, keeping its sections: Goal, Where the code is, Latest changes, In progress, Next steps, Open questions, Watch out for. Use a header line with the date, branch, the last commit it describes, and whether that's pushed.
 
 ## Rules for changes
 
@@ -58,7 +58,7 @@ There is no test suite. Validate every change like this:
 
 - Use the git identity already configured in the repository; don't change it.
 - Commit with a short imperative subject (e.g. "Add quarter and month bars above the sprints").
-- **No pull requests, no extra branches on GitHub (decision).** `main` is the only shared branch. Each session commits on its own local branch. When the user says "push", bring in anything new on `main` (`git fetch && git rebase origin/main`), then publish straight to it: `git push origin HEAD:main`. Never push the session branch itself, and only push when the user asks.
+- **No pull requests, no extra branches on GitHub (decision).** `main` is the only shared branch. Each session commits on its own local branch. When the user says "push", bring in anything new on `main` (`git fetch && git rebase origin/main`), rewrite `HANDOVER.md` so it describes what's being pushed (run `/handover`, commit `Update handover notes`), then publish straight to it: `git push origin HEAD:main`. `main` must never be ahead of its handover. Never push the session branch itself, and only push when the user asks.
 - At the start of a session, bring the branch up to date with `main` (`git fetch && git merge --ff-only origin/main`).
 
 ## Working with the user

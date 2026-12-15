@@ -1,23 +1,17 @@
 # Handover
 
-_Last updated: 2026-12-15 14:53 · built on `a9cc638` · pushed to `main`_
+_Last updated: 2026-12-15 15:00 · branch `joaoviriatosantos-inline-add-topic` · built on `0e5ffca` · pushed to `main` (with this handover)_
 
 ## Goal
-Make sprint planning quicker: work out each sprint's capacity from the team instead of guessing a number. Keep the board generic: no specific people, teams or products in the repo.
+Make sprint planning quicker and the board easier to edit in place. Keep the board generic: no specific people, teams or products in the repo.
 
 ## Where the code is
-- `main` is the only shared branch (see "Git" in AGENTS.md). `main` has everything below. There are no other branches on GitHub.
+- `main` is the only shared branch (see "Git" in AGENTS.md) and has everything below. There are no other branches on GitHub.
 
 ## Latest changes
-- App icon (`icon.svg`): a dark tile with staggered roadmap bars in blue, purple and green and a dotted "today" line, chosen by the user from three options. It's the browser-tab icon and sits before the name in the toolbar (`a9cc638`).
-- The browser tab always reads "Planning Assistant"; it no longer shows the selected view (`fe6c132`).
-- Capacity calculator: a `Calculate` link next to each sprint's capacity asks for points per team member, team size and each developer's days off, then sets the capacity to ⌊Σ points × available days ÷ working days⌋. Working days are Monday to Friday. The inputs are saved per sprint (`sprint.capacityCalc`) and carried to the next sprint with zero days off (`d92ed7a`).
-- The calculator also asks for public holidays in the sprint. Each one is a day off for every developer. Holidays and days off take whole or half days, typed with a comma or a dot (`1,5`), for things like half-day workshops. Saved as `capacityCalc.holidays`, reset to 0 for a new sprint (`d213a31`).
-- Creating a product no longer switches to that product's view; the current view stays (`0b7dd7f`).
-- New boards start with three placeholder products, Product A, B and C (`DEFAULT_PRODUCTS`). The demo uses them, with generic Jira keys (`DEMO-101`). Plans saved without a product list rebuild it from the product ids they use (`productsInUse`), and v1 plans take their products from their own keys (`migrateV1`), so existing plans keep their products (`bde1d26`).
-- README, STRUCTURE and AGENTS no longer mention specific people, teams or products (`bde1d26`).
-- `+ Product` moved from the product tabs to the toolbar, next to `+ Story`; quarter and month labels are centred (`ffaa8f7`).
-- AGENTS.md: sessions check that this file is current and ask the user to run `/handover` if it isn't; work goes straight to `main` when the user says "push", with no pull requests or extra branches.
+- The last row of the board, which holds stories without a topic, now shows a dashed `+ topic` button instead of the "No topic" label. It opens the New topic form, and the new topic goes to the bottom of the list. In a product view it starts ticked for that product (`0e5ffca`, first version `b5d4466`). The row keeps a tooltip, "Stories in this row have no topic". The delete-topic warning now says stories move "to the last row, without a topic". The story form still offers "No topic".
+- AGENTS.md: `HANDOVER.md` is now rewritten before every push to `main`, not only at the end of a session.
+- Earlier, all on `main`: app icon (`a9cc638`), capacity calculator with public holidays and half days (`d92ed7a`, `d213a31`), placeholder products A/B/C (`bde1d26`), `+ Product` in the toolbar (`ffaa8f7`). See STRUCTURE.md for how each works.
 
 ## In progress
 - Nothing.
