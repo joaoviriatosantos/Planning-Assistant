@@ -264,6 +264,17 @@ function parsePoints(v) {
 
 // ---------- Sprint ----------
 
+// Sprints are named "Sprint NN/YY": NN counts up within the year (YY) the sprint starts in.
+const SPRINT_NAME = /(\d+)\s*\/\s*(\d{2})\s*$/;
+function nextSprintName(startISO, sprints = state.sprints) {
+  const yy = startISO.slice(2, 4);
+  const used = sprints
+    .map((s) => s.name.match(SPRINT_NAME))
+    .filter((m) => m && m[2] === yy)
+    .map((m) => Number(m[1]));
+  return `Sprint ${String(Math.max(0, ...used) + 1).padStart(2, '0')}/${yy}`;
+}
+
 function sprintForm(sprint) {
   const all = sortedSprints();
   const last = all[all.length - 1];
@@ -273,9 +284,8 @@ function sprintForm(sprint) {
   let defaults = sprint;
   if (!sprint) {
     const start = nextMondayISO(last ? last.end : undefined);
-    const lastNum = last && last.name.match(/(\d+)\s*$/);
     defaults = {
-      name: lastNum ? last.name.replace(/(\d+)\s*$/, String(Number(lastNum[1]) + 1)) : `Sprint ${all.length + 1}`,
+      name: nextSprintName(start),
       start,
       end: addDays(start, SPRINT_END_OFFSET),
       capacity: last ? last.capacity : '',
@@ -309,6 +319,17 @@ function sprintForm(sprint) {
           : `Delete "${sprint.name}"? It's the only sprint, so its ${storyCount} ${storyCount === 1 ? 'story is' : 'stories are'} deleted too.`
     ),
   });
+
+  if (!sprint) {
+    // Keep the suggested name in step with the start date until the user types their own.
+    const nameInput = dialog.querySelector('input[name="name"]');
+    const startInput = dialog.querySelector('input[name="start"]');
+    let suggested = nameInput.value;
+    startInput.addEventListener('change', () => {
+      if (!startInput.value || nameInput.value !== suggested) return;
+      suggested = nameInput.value = nextSprintName(startInput.value);
+    });
+  }
 }
 
 // ---------- Epic ----------
@@ -724,13 +745,17 @@ async function importData(file) {
 
 function loadDemo() {
   const start = nextMondayISO();
-  state.sprints = [0, 1, 2, 3].map((i) => ({
-    id: uid(),
-    name: `Sprint ${i + 1}`,
-    start: addDays(start, i * 14),
-    end: addDays(start, i * 14 + SPRINT_END_OFFSET),
-    capacity: 40,
-  }));
+  state.sprints = [];
+  [0, 1, 2, 3].forEach((i) => {
+    const sprintStart = addDays(start, i * 14);
+    state.sprints.push({
+      id: uid(),
+      name: nextSprintName(sprintStart),
+      start: sprintStart,
+      end: addDays(start, i * 14 + SPRINT_END_OFFSET),
+      capacity: 40,
+    });
+  });
   const epic = (name, product, jira) => ({ id: uid(), name, product, jira });
   state.epics = [
     epic('Regulatory reporting update', 'GBS', 'GBS-101'),
