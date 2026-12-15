@@ -67,7 +67,8 @@ button.link:hover { color: var(--accent); background: none; text-decoration: und
   border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
 }
-.brand { font-weight: 700; font-size: 16px; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
+.brand img { display: block; }
 .products { display: flex; gap: 4px; background: var(--bg); padding: 3px; border-radius: 8px; }
 .products button { border: 0; background: transparent; padding: 4px 14px; font-weight: 600; color: var(--muted); }
 .products button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }

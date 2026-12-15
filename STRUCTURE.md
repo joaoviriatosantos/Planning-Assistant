@@ -26,9 +26,10 @@ Each feature lists how it behaves and where it lives in `app.js`. The behaviours
 
 No build step, no dependencies, no framework. `index.html` is opened directly in a browser (`file://`).
 
-- `index.html`: static shell: toolbar (product tabs in `#products`, action buttons), `#board`, the `#empty` state, and one `<dialog>` reused by every form.
-- `app.js`: all logic in one file, in `// ---------- Section ----------` blocks: State, Helpers, Dialog/forms, Product, Sprint, Epic (topic), Story, Drag and drop, Rendering, Settings/import/export/demo, Wire up.
+- `index.html`: static shell: toolbar (icon and name, product tabs in `#products`, action buttons), `#board`, the `#empty` state, and one `<dialog>` reused by every form.
+- `app.js`: all logic in one file, in `// ---------- Section ----------` blocks: State, Helpers, Dialog/forms, Product, Sprint, Capacity calculator, Epic (topic), Story, Drag and drop, Rendering, Settings/import/export/demo, Wire up.
 - `styles.css`: all styling, using CSS custom properties. Product colours are not in here (see below).
+- `icon.svg`: the app icon, used as the browser-tab icon and in the toolbar next to the name.
 
 ## How the code works
 
