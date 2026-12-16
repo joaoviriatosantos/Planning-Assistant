@@ -117,16 +117,16 @@ function defaultSprintId(sprints) {
 // There is no backlog: every story must sit in a sprint.
 function scheduleOrphans(s) {
   const fallback = defaultSprintId(s.sprints);
-  if (!fallback) return;
   const sorted = [...s.sprints].sort((a, b) => a.start.localeCompare(b.start));
   const ids = new Set(sorted.map((sp) => sp.id));
-  s.stories.forEach((st) => {
+  if (fallback) s.stories.forEach((st) => {
     if (!ids.has(st.sprintId)) st.sprintId = fallback;
     if (!ids.has(st.endSprintId)) st.endSprintId = st.sprintId;
     const [start, end] = storyRange(st, sorted);
     st.sprintId = sorted[start].id;
     st.endSprintId = sorted[end].id;
   });
+  assignStoryLanes(s);
 }
 
 function loadState() {
@@ -744,6 +744,29 @@ function shiftedStoryRange(story, sprintId) {
   return { sprintId: sprints[start].id, endSprintId: sprints[start + length - 1].id };
 }
 
+function assignStoryLanes(s, preferredId) {
+  const sprints = [...s.sprints].sort((a, b) => a.start.localeCompare(b.start));
+  const occupied = new Map();
+  const hasLane = (story) => Number.isSafeInteger(story.lane) && story.lane >= 0;
+  // Saved positions take precedence over auto-placed stories; the moved card wins a collision.
+  const stories = [
+    ...s.stories.filter((story) => story.id === preferredId),
+    ...s.stories.filter((story) => story.id !== preferredId && hasLane(story)),
+    ...s.stories.filter((story) => story.id !== preferredId && !hasLane(story)),
+  ];
+  for (const story of stories) {
+    const topic = story.epicId || null;
+    if (!occupied.has(topic)) occupied.set(topic, new Map());
+    const lanes = occupied.get(topic);
+    const [start, end] = storyRange(story, sprints);
+    let lane = hasLane(story) ? story.lane : 0;
+    while (lanes.get(lane)?.some(([a, b]) => start <= b && end >= a)) lane++;
+    story.lane = lane;
+    if (!lanes.has(lane)) lanes.set(lane, []);
+    lanes.get(lane).push([start, end]);
+  }
+}
+
 function resizeStory(story, side, event, card) {
   if (event.button !== 0) return;
   event.preventDefault();
@@ -774,6 +797,7 @@ function resizeStory(story, side, event, card) {
     if (apply) {
       story.sprintId = sprints[range[0]].id;
       story.endSprintId = sprints[range[1]].id;
+      assignStoryLanes(state, story.id);
       commit();
     } else {
       range = original;
@@ -854,8 +878,10 @@ function storyForm(story, defaults = {}) {
       };
       if (story) Object.assign(data, shiftedStoryRange(story, d.sprintId));
       else data.endSprintId = d.sprintId;
-      if (story) Object.assign(story, data);
-      else state.stories.push({ id: uid(), ...data });
+      if (story) {
+        Object.assign(story, data);
+        assignStoryLanes(state, story.id);
+      } else state.stories.push({ id: uid(), ...data });
     },
     onDelete: story && (() => {
       state.stories = state.stories.filter((s) => s.id !== story.id);
@@ -864,32 +890,38 @@ function storyForm(story, defaults = {}) {
   });
 }
 
-function moveStory(id, epicId, sprintId, beforeId) {
-  const stories = state.stories;
-  const from = stories.findIndex((s) => s.id === id);
-  if (from < 0) return;
-  const [story] = stories.splice(from, 1);
+function moveStory(id, epicId, sprintId, lane) {
+  const story = state.stories.find((s) => s.id === id);
+  if (!story) return;
   story.epicId = epicId;
   Object.assign(story, shiftedStoryRange(story, sprintId));
   if (epicId) story.product = productFor(epicById(epicId), story.product);
   else if (view !== ALL) story.product = view;
-  const at = beforeId ? stories.findIndex((s) => s.id === beforeId) : -1;
-  if (at < 0) stories.push(story);
-  else stories.splice(at, 0, story);
+  story.lane = lane;
+  assignStoryLanes(state, story.id);
   commit();
 }
 
 // ---------- Drag and drop ----------
 
-let drag = null; // { type: 'story' | 'epic', id }
+let drag = null; // { type: 'story' | 'epic', id, sprintOffset? }
 
 function clearDropMarkers() {
   document.querySelectorAll('.drop-target, .drop-before, .drop-after')
     .forEach((el) => el.classList.remove('drop-target', 'drop-before', 'drop-after'));
+  document.querySelectorAll('.story-drop-preview').forEach((el) => el.remove());
 }
 
 function startDrag(e, type, id, el) {
   drag = { type, id };
+  if (type === 'story') {
+    const row = el.closest('.story-row');
+    const sprints = sortedSprints();
+    const [start, end] = storyRange(state.stories.find((s) => s.id === id), sprints);
+    const rect = row.getBoundingClientRect();
+    const column = Math.floor((e.clientX - rect.left) / (rect.width / sprints.length));
+    drag.sprintOffset = Math.max(0, Math.min(end - start, column - start));
+  }
   e.dataTransfer.effectAllowed = 'move';
   e.dataTransfer.setData('text/plain', `${type}:${id}`);
   requestAnimationFrame(() => el.classList.add('dragging'));
@@ -899,14 +931,6 @@ function endDrag(el) {
   drag = null;
   el.classList.remove('dragging');
   clearDropMarkers();
-}
-
-function cardBeforeId(cell, y) {
-  for (const card of cell.querySelectorAll('.card:not(.dragging)')) {
-    const r = card.getBoundingClientRect();
-    if (y < r.top + r.height / 2) return card.dataset.id;
-  }
-  return null;
 }
 
 // ---------- Rendering ----------
@@ -1080,6 +1104,7 @@ function storyCard(story, showProduct) {
       else range[1] = Math.min(sprints.length - 1, Math.max(range[0], range[1] + delta));
       story.sprintId = sprints[range[0]].id;
       story.endSprintId = sprints[range[1]].id;
+      assignStoryLanes(state, story.id);
       commit();
       document.querySelector(`.card[data-id="${CSS.escape(story.id)}"] [data-edge="${side}"]`)?.focus();
     },
@@ -1088,7 +1113,7 @@ function storyCard(story, showProduct) {
     class: 'card',
     draggable: 'true',
     tabindex: '0',
-    title: `${productName(story.product)} · drag to move · click to edit`,
+    title: `${productName(story.product)} · drag to arrange · Alt+Up/Down to change row · click to edit`,
     dataset: { id: story.id, product: story.product },
     onDragstart: (e) => {
       e.stopPropagation();
@@ -1097,7 +1122,11 @@ function storyCard(story, showProduct) {
     onDragend: () => endDrag(el),
     onClick: () => { if (!el.classList.contains('resizing')) storyForm(story); },
     onKeydown: (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
+      if (e.altKey && ['ArrowUp', 'ArrowDown'].includes(e.key)) {
+        e.preventDefault();
+        moveStory(story.id, story.epicId, story.sprintId, Math.max(0, story.lane + (e.key === 'ArrowUp' ? -1 : 1)));
+        document.querySelector(`.card[data-id="${CSS.escape(story.id)}"]`)?.focus();
+      } else if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         storyForm(story);
       }
@@ -1113,41 +1142,45 @@ function storyCard(story, showProduct) {
 
 function storyRow(epic, sprints) {
   const epicId = epic ? epic.id : null;
-  const stories = state.stories.filter((s) => (s.epicId || null) === epicId && inView(s));
+  const topicStories = state.stories.filter((s) => (s.epicId || null) === epicId);
+  const stories = topicStories.filter(inView);
   const showProduct = view === ALL && (!epic || epic.products.length > 1);
-  const occupied = [];
+  const laneCount = topicStories.reduce((count, story) => Math.max(count, story.lane + 1), 1);
   const cards = stories.map((story) => {
     const [start, end] = storyRange(story, sprints);
-    let lane = occupied.findIndex((ranges) => ranges.every(([a, b]) => end < a || start > b));
-    if (lane < 0) { lane = occupied.length; occupied.push([]); }
-    occupied[lane].push([start, end]);
     const card = storyCard(story, showProduct);
     card.style.gridColumn = `${start + 1} / ${end + 2}`;
-    card.style.gridRow = String(lane + 1);
+    card.style.gridRow = String(story.lane + 1);
     return card;
   });
   const row = h('div', {
     class: 'story-row',
-    style: `grid-column: 2 / -1; grid-template-columns: repeat(${sprints.length}, var(--col)); grid-template-rows: repeat(${Math.max(1, occupied.length)}, auto) 30px`,
+    style: `grid-column: 2 / -1; grid-template-columns: repeat(${sprints.length}, var(--col)); grid-template-rows: repeat(${laneCount}, minmax(44px, auto)) 44px`,
     onDragover: (e) => {
       if (drag?.type !== 'story') return;
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
       clearDropMarkers();
-      cellAt(e.clientX)?.classList.add('drop-target');
+      const target = dropAt(e);
+      if (!target) return;
+      row.append(h('div', {
+        class: 'story-drop-preview',
+        'aria-hidden': 'true',
+        style: `grid-column: ${target.start + 1} / ${target.end + 2}; grid-row: ${target.lane + 1}`,
+      }, 'Move here'));
     },
     onDragleave: (e) => { if (!row.contains(e.relatedTarget)) clearDropMarkers(); },
     onDrop: (e) => {
       if (drag?.type !== 'story') return;
       e.preventDefault();
-      const cell = cellAt(e.clientX);
-      if (cell) moveStory(drag.id, epicId, cell.dataset.sprint, cardBeforeId(row, e.clientY));
+      const target = dropAt(e);
+      if (target) moveStory(drag.id, epicId, sprints[target.start].id, target.lane);
     },
   },
     sprints.map((sprint, i) => h('div', {
       class: isCurrent(sprint) ? 'cell current' : 'cell',
       dataset: { sprint: sprint.id },
-      style: `grid-column: ${i + 1}; grid-row: 1 / ${Math.max(1, occupied.length) + 2}`,
+      style: `grid-column: ${i + 1}; grid-row: 1 / ${laneCount + 2}`,
     }, h('button', {
         type: 'button',
         class: 'add',
@@ -1155,10 +1188,21 @@ function storyRow(epic, sprints) {
       }, '+ story'))),
     cards,
   );
-  const cellAt = (x) => [...row.querySelectorAll('.cell')].find((cell) => {
-    const rect = cell.getBoundingClientRect();
-    return rect.left <= x && x < rect.right;
-  });
+  const dropAt = (event) => {
+    const rect = row.getBoundingClientRect();
+    const column = Math.floor((event.clientX - rect.left) / (rect.width / sprints.length));
+    if (column < 0 || column >= sprints.length) return null;
+    const story = state.stories.find((s) => s.id === drag.id);
+    const sprint = sprints[Math.max(0, column - drag.sprintOffset)];
+    const range = shiftedStoryRange(story, sprint.id);
+    const start = sprints.findIndex((s) => s.id === range.sprintId);
+    const end = sprints.findIndex((s) => s.id === range.endSprintId);
+    const heights = getComputedStyle(row).gridTemplateRows.split(' ').map(Number.parseFloat);
+    let bottom = rect.top;
+    let lane = heights.findIndex((height) => { bottom += height; return event.clientY < bottom; });
+    if (lane < 0) lane = laneCount;
+    return { start, end, lane };
+  };
   return row;
 }
 
@@ -1227,7 +1271,7 @@ function settingsForm() {
 }
 
 // The format of export files and the plan file.
-const serializePlan = (s) => `${JSON.stringify({ version: 4, ...s }, null, 2)}\n`;
+const serializePlan = (s) => `${JSON.stringify({ version: 5, ...s }, null, 2)}\n`;
 
 function parsePlan(text) {
   const data = JSON.parse(text);
