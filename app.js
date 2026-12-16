@@ -1,161 +1,25 @@
 'use strict';
 
-const STORAGE_KEY = 'planning-assistant:v2';
-const LEGACY_STORAGE_KEY = 'planning-assistant:v1';
-const DEFAULT_PRODUCTS = [
-  { id: 'product-a', name: 'Product A', color: '#0969da' },
-  { id: 'product-b', name: 'Product B', color: '#8250df' },
-  { id: 'product-c', name: 'Product C', color: '#1a7f37' },
-];
-// Suggested colours for new products, used in order until each is taken.
-const PRODUCT_COLOURS = ['#0969da', '#8250df', '#1a7f37', '#bc4c00', '#bf3989', '#1b7c83', '#9a6700', '#cf222e', '#6e7781'];
-const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
-const MARKER_COLOURS = ['green', 'orange', 'red'];
-const MAX_PRODUCT_NAME = 12;
-const ALL = 'ALL';
-
 // ---------- State ----------
 // One team, one set of sprints (with team capacity). Products have a stable `id` (what topics and
 // stories reference) plus an editable name and colour. Topics (stored as `epics`) belong to one or
 // more products and are kept in a single global priority order. A story belongs to one product,
 // or uses product: null to share all products of a multi-product topic.
 
-const defaultProducts = () => DEFAULT_PRODUCTS.map((p) => ({ ...p }));
-
-function emptyState() {
-  return { jiraBaseUrl: '', products: defaultProducts(), sprints: [], epics: [], stories: [] };
-}
-
-function isISODate(value) {
-  const match = typeof value === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return false;
-  const [, year, month, day] = match.map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
-}
-
-function normalizeProducts(list) {
-  const out = [];
-  for (const p of list) {
-    const id = typeof p?.id === 'string' ? p.id.trim() : '';
-    if (!id || out.some((o) => o.id === id)) continue;
-    const name = (typeof p.name === 'string' && p.name.trim()) || id;
-    const color = HEX_COLOUR.test(p.color) ? p.color : PRODUCT_COLOURS[out.length % PRODUCT_COLOURS.length];
-    out.push({ id, name, color });
-  }
-  return out.length ? out : defaultProducts();
-}
-
-// Plans saved before products were editable have no product list, only product ids on topics and
-// stories. Rebuild the list from those ids, in the order they first appear, named after the id.
-function productsInUse(s) {
-  const ids = [];
-  const add = (id) => { if (typeof id === 'string' && id.trim() && !ids.includes(id.trim())) ids.push(id.trim()); };
-  s.epics.forEach((e) => (Array.isArray(e.products) ? e.products : [e.product]).forEach(add));
-  s.stories.forEach((st) => add(st.product));
-  return ids.length ? normalizeProducts(ids.map((id) => ({ id }))) : defaultProducts();
-}
-
-// v1 stored separate sprints/epics/stories per product. Sprints with identical dates are merged.
-function migrateV1(old) {
-  const s = emptyState();
-  const sprintByDates = new Map();
-  s.products = normalizeProducts(Object.keys(old.products).map((id) => ({ id })));
-  for (const { id: product } of s.products) {
-    const p = old.products[product];
-    if (!s.jiraBaseUrl && p.jiraBaseUrl) s.jiraBaseUrl = p.jiraBaseUrl;
-    const sprintIds = new Map();
-    for (const sprint of p.sprints || []) {
-      const key = `${sprint.start}|${sprint.end}`;
-      if (!sprintByDates.has(key)) {
-        sprintByDates.set(key, sprint.id);
-        s.sprints.push({ ...sprint });
-      }
-      sprintIds.set(sprint.id, sprintByDates.get(key));
-    }
-    s.epics.push(...(p.epics || []).map((e) => ({ ...e, product })));
-    s.stories.push(...(p.stories || []).map((st) => ({
-      ...st,
-      product,
-      sprintId: (st.sprintId && sprintIds.get(st.sprintId)) || null,
-    })));
-  }
-  return s;
-}
-
-function normalizeState(raw) {
-  if (raw && raw.products && !raw.sprints) raw = migrateV1(raw);
-  const s = { ...emptyState(), ...(raw || {}) };
-  for (const k of ['sprints', 'epics', 'stories']) if (!Array.isArray(s[k])) s[k] = [];
-  s.products = Array.isArray(raw?.products) ? normalizeProducts(raw.products) : productsInUse(s);
-  const ids = s.products.map((p) => p.id);
-  s.epics.forEach((e) => {
-    // Older data stored a single `product` per topic.
-    const list = Array.isArray(e.products) ? e.products : [e.product];
-    e.products = ids.filter((p) => list.includes(p));
-    if (!e.products.length) e.products = [ids[0]];
-    e.markers = (Array.isArray(e.markers) ? e.markers : []).map((marker, index) => {
-      if (!marker || typeof marker !== 'object') return null;
-      const name = typeof marker.name === 'string' ? marker.name.trim() : '';
-      const date = typeof marker.date === 'string' ? marker.date : '';
-      if (!name || !isISODate(date) || !MARKER_COLOURS.includes(marker.color)) return null;
-      return {
-        id: typeof marker.id === 'string' && marker.id ? marker.id : `marker-${index + 1}`,
-        name,
-        date,
-        color: marker.color,
-      };
-    }).filter(Boolean);
-    delete e.product;
-  });
-  s.sprints.forEach((sp) => {
-    const c = sp.capacityCalc;
-    const valid = c && Number(c.perPerson) > 0 && Array.isArray(c.daysOff) && c.daysOff.length
-      && c.daysOff.every((n) => Number.isFinite(n) && n >= 0);
-    if (!valid) delete sp.capacityCalc;
-    else if (!(Number.isFinite(c.holidays) && c.holidays >= 0)) c.holidays = 0;
-  });
-  scheduleOrphans(s);
-  return { jiraBaseUrl: s.jiraBaseUrl, products: s.products, sprints: s.sprints, epics: s.epics, stories: s.stories };
-}
-
-// The sprint new or unscheduled stories go to: the current/next sprint, else the latest one.
-function defaultSprintId(sprints) {
-  const sorted = [...sprints].sort((a, b) => a.start.localeCompare(b.start));
-  const today = todayISO();
-  return (sorted.find((s) => s.end >= today) || sorted[sorted.length - 1])?.id ?? null;
-}
-
-// Keep story membership, sprint ranges and lanes valid after loading or editing a plan.
-function scheduleOrphans(s) {
-  const products = s.products.map((p) => p.id);
-  s.stories.forEach((story) => {
-    const epic = s.epics.find((e) => e.id === story.epicId);
-    if (epic) story.product = productFor(epic, story.product, null);
-    else {
-      story.epicId = null;
-      if (!products.includes(story.product)) story.product = products[0];
-    }
-  });
-  const fallback = defaultSprintId(s.sprints);
-  const sorted = [...s.sprints].sort((a, b) => a.start.localeCompare(b.start));
-  const ids = new Set(sorted.map((sp) => sp.id));
-  if (fallback) s.stories.forEach((st) => {
-    if (!ids.has(st.sprintId)) st.sprintId = fallback;
-    if (!ids.has(st.endSprintId)) st.endSprintId = st.sprintId;
-    const [start, end] = storyRange(st, sorted);
-    st.sprintId = sorted[start].id;
-    st.endSprintId = sorted[end].id;
-  });
-  assignStoryLanes(s);
-}
+let storageBlocked = null;
 
 function loadState() {
   for (const key of [STORAGE_KEY, LEGACY_STORAGE_KEY]) {
     try {
       const raw = JSON.parse(localStorage.getItem(key));
       if (raw) return normalizeState(raw);
-    } catch { /* try the next key */ }
+    } catch (err) {
+      if (err instanceof PlanVersionError) {
+        storageBlocked = err;
+        return emptyState();
+      }
+      // Unreadable legacy storage retains the existing fallback to the next key.
+    }
   }
   return emptyState();
 }
@@ -164,12 +28,48 @@ let state = loadState();
 let view = ALL; // ALL or a product code; the board always opens on the combined view
 
 function save() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  ensureCompatibleStorage();
+  localStorage.setItem(STORAGE_KEY, serializePlan(state));
+}
+
+function lockStorage(err) {
+  storageBlocked = err;
+  document.querySelector('.toolbar').inert = true;
+  document.querySelector('main').inert = true;
+  if (dialog.open) dialog.close();
+  alert(`The board is locked to protect the plan saved in this browser. ${err.message}`);
+}
+
+function ensureCompatibleStorage() {
+  try {
+    if (storageBlocked) throw storageBlocked;
+    const text = localStorage.getItem(STORAGE_KEY);
+    if (text) {
+      let raw;
+      try {
+        raw = JSON.parse(text);
+      } catch (err) {
+        if (!(err instanceof SyntaxError)) throw err;
+        // Keep loadState's existing recovery from unreadable JSON.
+        return;
+      }
+      assertPlanVersion(raw);
+    }
+  } catch (err) {
+    if (err instanceof PlanVersionError) lockStorage(err);
+    throw err;
+  }
 }
 
 function commit() {
-  scheduleOrphans(state);
-  save();
+  try {
+    ensureCompatibleStorage();
+    scheduleOrphans(state);
+    save();
+  } catch (err) {
+    if (err instanceof PlanVersionError) return;
+    throw err;
+  }
   savePlanFile();
   render();
 }
@@ -182,15 +82,8 @@ const epicById = (id) => state.epics.find((e) => e.id === id);
 const productIds = () => state.products.map((p) => p.id);
 const productById = (id) => state.products.find((p) => p.id === id);
 const productName = (id) => productById(id)?.name ?? id;
-const storyProducts = (story) => story.product === null ? epicById(story.epicId).products : [story.product];
-
-// A null preference shares a multi-product topic; otherwise prefer membership, the view, then the first product.
-function productFor(epic, preferred, fallback = view) {
-  if (preferred === null && epic.products.length > 1) return null;
-  if (epic.products.includes(preferred)) return preferred;
-  if (epic.products.includes(fallback)) return fallback;
-  return epic.products[0];
-}
+const storyProducts = (story) => resolveStoryProducts(story, state);
+const productFor = (epic, preferred, fallback = view) => resolveProduct(epic, preferred, fallback);
 
 // ---------- Helpers ----------
 
@@ -209,24 +102,6 @@ function h(tag, props, ...children) {
   return el;
 }
 
-const parseISO = (iso) => {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d);
-};
-function toISO(d) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-const addDays = (iso, n) => {
-  const d = parseISO(iso);
-  d.setDate(d.getDate() + n);
-  return toISO(d);
-};
-const fmtDate = (iso, withYear) =>
-  parseISO(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: withYear ? 'numeric' : undefined });
-function todayISO() {
-  return toISO(new Date());
-}
-
 // First Monday strictly after the given ISO date (default: today).
 function nextMondayISO(afterISO = todayISO()) {
   const d = parseISO(afterISO);
@@ -238,7 +113,6 @@ function nextMondayISO(afterISO = todayISO()) {
 const SPRINT_END_OFFSET = 11;
 
 const sortedSprints = () => [...state.sprints].sort((a, b) => a.start.localeCompare(b.start));
-const sumPoints = (stories) => stories.reduce((t, s) => t + (Number(s.points) || 0), 0);
 const fmtPoints = (n) => (Number.isInteger(n) ? n : n.toFixed(1));
 
 function isCurrent(sprint) {
@@ -417,6 +291,21 @@ function parsePoints(v) {
   return Number.isFinite(n) && n >= 0 ? n : NaN;
 }
 
+// A message and a row of buttons (null for a spacer); resolves with the clicked button's value, or null if dismissed.
+function choose({ title, text, choices }) {
+  return new Promise((resolve) => {
+    dialog.replaceChildren(h('div', { class: 'form' },
+      h('h2', {}, title),
+      text.map((t) => t && h('p', { class: 'form-text' }, t)),
+      h('div', { class: 'form-actions' }, choices.map((c) => (c
+        ? h('button', { type: 'button', class: c.class, onClick: () => { resolve(c.value ?? null); dialog.close(); } }, c.label)
+        : h('span', { class: 'spacer' })))),
+    ));
+    dialog.addEventListener('close', () => resolve(null), { once: true });
+    dialog.showModal();
+  });
+}
+
 // ---------- Product ----------
 
 function nextProductColour() {
@@ -593,32 +482,6 @@ function sprintForm(sprint) {
 
 const MAX_TEAM_SIZE = 50;
 
-// Monday to Friday between the sprint's start and end dates, inclusive.
-function workingDays(sprint) {
-  let n = 0;
-  for (let d = sprint.start; d <= sprint.end; d = addDays(d, 1)) {
-    const day = parseISO(d).getDay();
-    if (day !== 0 && day !== 6) n++;
-  }
-  return n;
-}
-
-// Each developer delivers the per-person points in proportion to the working days they're available;
-// public holidays are a day off for everyone. Rounded down so the plan doesn't overcommit.
-function expectedCapacity(perPerson, daysOff, working, holidays = 0) {
-  if (!working) return 0;
-  const total = daysOff.reduce((sum, off) => sum + (perPerson * Math.max(0, working - holidays - off)) / working, 0);
-  return Math.floor(total + 1e-9);
-}
-
-// Whole or half days, typed with a dot or a comma ("1.5" or "1,5"). Empty means 0; anything else is NaN.
-function parseDays(text) {
-  const t = String(text ?? '').trim().replace(',', '.');
-  if (!t) return 0;
-  const n = /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
-  return Number.isInteger(n * 2) ? n : NaN;
-}
-
 // This sprint's last calculation; otherwise the points and team size from the latest sprint
 // calculated before it (or any sprint), with no days off.
 function calcDefaults(sprint) {
@@ -745,7 +608,7 @@ function epicForm(epic) {
   });
 }
 
-function markerForm(epic, marker) {
+function markerForm(epic, marker, sprint) {
   if (!state.sprints.length) {
     if (confirm('Markers are placed on a sprint date. Add a sprint first?')) sprintForm(null);
     return;
@@ -758,7 +621,7 @@ function markerForm(epic, marker) {
         name: 'date',
         label: 'Date',
         type: 'date',
-        value: marker?.date || sortedSprints()[0].start,
+        value: marker?.date || sprint?.start || sortedSprints()[0].start,
         required: true,
         hint: 'Choose a day inside a sprint. The marker is positioned on that date.',
       },
@@ -800,12 +663,6 @@ function placeEpic(id, targetId, after) {
 
 // ---------- Story ----------
 
-function storyRange(story, sprints = sortedSprints()) {
-  const start = sprints.findIndex((s) => s.id === story.sprintId);
-  const end = sprints.findIndex((s) => s.id === (story.endSprintId || story.sprintId));
-  return [Math.min(start, end < 0 ? start : end), Math.max(start, end)];
-}
-
 function shiftedStoryRange(story, sprintId) {
   const sprints = sortedSprints();
   const [first, last] = storyRange(story, sprints);
@@ -813,29 +670,6 @@ function shiftedStoryRange(story, sprintId) {
   const target = sprints.findIndex((s) => s.id === sprintId);
   const start = Math.min(target, sprints.length - length);
   return { sprintId: sprints[start].id, endSprintId: sprints[start + length - 1].id };
-}
-
-function assignStoryLanes(s, preferredId) {
-  const sprints = [...s.sprints].sort((a, b) => a.start.localeCompare(b.start));
-  const occupied = new Map();
-  const hasLane = (story) => Number.isSafeInteger(story.lane) && story.lane >= 0;
-  // Saved positions take precedence over auto-placed stories; the moved card wins a collision.
-  const stories = [
-    ...s.stories.filter((story) => story.id === preferredId),
-    ...s.stories.filter((story) => story.id !== preferredId && hasLane(story)),
-    ...s.stories.filter((story) => story.id !== preferredId && !hasLane(story)),
-  ];
-  for (const story of stories) {
-    const topic = story.epicId || null;
-    if (!occupied.has(topic)) occupied.set(topic, new Map());
-    const lanes = occupied.get(topic);
-    const [start, end] = storyRange(story, sprints);
-    let lane = hasLane(story) ? story.lane : 0;
-    while (lanes.get(lane)?.some(([a, b]) => start <= b && end >= a)) lane++;
-    story.lane = lane;
-    if (!lanes.has(lane)) lanes.set(lane, []);
-    lanes.get(lane).push([start, end]);
-  }
 }
 
 function resizeStory(story, side, event, card) {
@@ -1041,13 +875,7 @@ function renderViews() {
 
 function loadBlock(sprintStories, capacity) {
   const used = sumPoints(sprintStories);
-  const shares = sprintStories.flatMap((story) => {
-    const products = storyProducts(story);
-    return products.map((product) => ({ product, points: (Number(story.points) || 0) / products.length }));
-  });
-  const byProduct = productIds()
-    .map((product) => ({ product, pts: sumPoints(shares.filter((s) => s.product === product)) }))
-    .filter((x) => x.pts > 0);
+  const byProduct = productLoads(sprintStories, state);
   const scale = Math.max(capacity || 0, used) || 1;
   const pct = capacity ? used / capacity : 0;
   const cls = capacity && pct > 1 ? 'over' : capacity && pct >= 0.85 ? 'near' : '';
@@ -1074,8 +902,6 @@ function loadBlock(sprintStories, capacity) {
 
 function sprintHeader(sprint) {
   const current = isCurrent(sprint);
-  const sprints = sortedSprints();
-  const index = sprints.findIndex((s) => s.id === sprint.id);
   return h('div', { class: `head sprint-head${current ? ' current' : ''}` },
     h('div', { class: 'name-row' },
       h('button', { type: 'button', class: 'link', title: 'Edit sprint', onClick: () => sprintForm(sprint) }, sprint.name),
@@ -1102,11 +928,7 @@ function sprintHeader(sprint) {
       title: 'Work out the capacity from the team size and days off',
       onClick: () => capacityCalculator(sprint),
     }, 'Calculate')),
-    loadBlock(state.stories.flatMap((story) => {
-      const [start, end] = storyRange(story, sprints);
-      return start <= index && index <= end
-        ? [{ ...story, points: (Number(story.points) || 0) / (end - start + 1) }] : [];
-    }), sprint.capacity),
+    loadBlock(storiesInSprint(state, sprint.id), sprint.capacity),
   );
 }
 
@@ -1149,7 +971,6 @@ function epicCell(epic, index, visible) {
       link
         ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer', draggable: 'false' }, `${epicLinkLabel(epic)} ↗`)
         : epic.jira && h('span', { title: 'Set the Jira base URL in Settings to make this a link' }, epic.jira),
-      h('button', { type: 'button', class: 'marker-add', onClick: () => markerForm(epic, null) }, '+ marker'),
       h('span', { class: 'reorder' },
         h('button', {
           type: 'button',
@@ -1245,14 +1066,23 @@ function storyRow(epic, sprints) {
   });
   const markerEls = markers.map((marker, index) => {
     const position = markerPosition(marker.date, sprints);
+    const tooltipId = `marker-date-${uid()}`;
     return h('button', {
       type: 'button',
       class: `release-marker ${marker.color}`,
-      title: `Scheduled for ${fmtDate(marker.date, true)} · click to edit`,
-      'aria-label': `${marker.name}, scheduled for ${fmtDate(marker.date, true)}. Click to edit.`,
+      'aria-label': `${marker.name}. Click to edit.`,
+      'aria-describedby': tooltipId,
       style: `left:calc(${position * 100}%);top:${4 + index * 38}px`,
       onClick: () => markerForm(epic, marker),
-    }, h('span', { class: 'marker-name' }, marker.name));
+      onKeydown: (e) => {
+        if (e.key === 'Escape') e.currentTarget.dataset.tooltipDismissed = 'true';
+      },
+      onMouseleave: (e) => { delete e.currentTarget.dataset.tooltipDismissed; },
+      onBlur: (e) => { delete e.currentTarget.dataset.tooltipDismissed; },
+    },
+      h('span', { class: 'marker-name' }, marker.name),
+      h('span', { id: tooltipId, class: 'marker-tooltip', role: 'tooltip' }, `Scheduled for ${fmtDate(marker.date, true)}`),
+    );
   });
   const row = h('div', {
     class: 'story-row',
@@ -1282,11 +1112,16 @@ function storyRow(epic, sprints) {
       class: isCurrent(sprint) ? 'cell current' : 'cell',
       dataset: { sprint: sprint.id },
       style: `grid-column: ${i + 1}; grid-row: 1 / ${laneCount + (markerBand ? 3 : 2)}`,
-    }, h('button', {
+    }, h('div', { class: 'cell-actions' }, h('button', {
         type: 'button',
         class: 'add',
         onClick: () => storyForm(null, { epicId, sprintId: sprint.id, product: epic ? productFor(epic) : undefined }),
-      }, '+ story'))),
+      }, '+ story'),
+      epic && h('button', {
+        type: 'button',
+        class: 'add marker-add',
+        onClick: () => markerForm(epic, null, sprint),
+      }, '+ marker')))),
     markerEls,
     cards,
   );
@@ -1395,17 +1230,6 @@ function settingsForm() {
   });
 }
 
-// The format of export files and the plan file.
-const serializePlan = (s) => `${JSON.stringify({ version: 7, ...s }, null, 2)}\n`;
-
-function parsePlan(text) {
-  const data = JSON.parse(text);
-  if (!data || typeof data !== 'object' || (!Array.isArray(data.sprints) && typeof data.products !== 'object')) {
-    throw new Error('This is not a Planning Assistant plan.');
-  }
-  return data;
-}
-
 function exportData() {
   const blob = new Blob([serializePlan(state)], { type: 'application/json' });
   const a = h('a', { href: URL.createObjectURL(blob), download: `planning-assistant-${todayISO()}.json` });
@@ -1478,305 +1302,3 @@ function loadDemo() {
   view = ALL;
   commit();
 }
-
-// ---------- Plan file ----------
-// Optional link to a JSON file, such as plan.json in the repository, so the plan is shared through git
-// rather than an online database (decision). Uses the File System Access API (Chrome and Edge only).
-// The file handle is kept in IndexedDB; the browser asks again for access on each visit. While
-// connected, every commit() also writes the file. PLAN_FILE_SYNC_KEY remembers the file text and the
-// board as they were when last in sync, to tell which side changed since.
-
-const PLAN_FILE_SYNC_KEY = 'planning-assistant:file-sync';
-const PLAN_FILE_TYPES = [{ description: 'Planning Assistant plan', accept: { 'application/json': ['.json'] } }];
-const planFile = {
-  supported: 'showOpenFilePicker' in window && 'indexedDB' in window,
-  handle: null,
-  connected: false,
-  error: '',
-  lastModified: 0,
-  saving: false,
-  savedAt: 0,
-  savedTimer: null,
-  queue: Promise.resolve(),
-};
-
-function clearPlanFileFeedback() {
-  clearTimeout(planFile.savedTimer);
-  planFile.savedTimer = null;
-  planFile.savedAt = 0;
-  planFile.saving = false;
-}
-
-function handleStore(mode, op) {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open('planning-assistant', 1);
-    req.onupgradeneeded = () => req.result.createObjectStore('handles');
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => {
-      const db = req.result;
-      const tx = db.transaction('handles', mode);
-      const r = op(tx.objectStore('handles'));
-      tx.oncomplete = () => { db.close(); resolve(r.result); };
-      tx.onerror = () => { db.close(); reject(tx.error); };
-    };
-  });
-}
-
-function readSync() {
-  try {
-    return JSON.parse(localStorage.getItem(PLAN_FILE_SYNC_KEY)) || {};
-  } catch {
-    return {};
-  }
-}
-const writeSync = (file, board) => localStorage.setItem(PLAN_FILE_SYNC_KEY, JSON.stringify({ file, board }));
-const isEmptyBoard = (s) => !s.sprints.length && !s.epics.length && !s.stories.length;
-
-// A message and a row of buttons (null for a spacer); resolves with the clicked button's value, or null if dismissed.
-function choose({ title, text, choices }) {
-  return new Promise((resolve) => {
-    dialog.replaceChildren(h('div', { class: 'form' },
-      h('h2', {}, title),
-      text.map((t) => t && h('p', { class: 'form-text' }, t)),
-      h('div', { class: 'form-actions' }, choices.map((c) => (c
-        ? h('button', { type: 'button', class: c.class, onClick: () => { resolve(c.value ?? null); dialog.close(); } }, c.label)
-        : h('span', { class: 'spacer' })))),
-    ));
-    dialog.addEventListener('close', () => resolve(null), { once: true });
-    dialog.showModal();
-  });
-}
-
-async function setPlanFile(handle) {
-  clearPlanFileFeedback();
-  planFile.handle = handle;
-  planFile.connected = false;
-  planFile.error = '';
-  localStorage.removeItem(PLAN_FILE_SYNC_KEY);
-  try {
-    await handleStore('readwrite', (s) => (handle ? s.put(handle, 'plan') : s.delete('plan')));
-  } catch { /* the link then lasts until the page is closed */ }
-  renderPlanFile();
-}
-
-function planFileFailed(err) {
-  clearPlanFileFeedback();
-  planFile.connected = false;
-  planFile.error = err.name === 'NotFoundError' ? 'the file was moved or deleted.' : err.message;
-  renderPlanFile();
-}
-
-// File work runs one task at a time, so writes and checks never overlap.
-function queuePlanFile(task) {
-  planFile.queue = planFile.queue.then(task).catch(planFileFailed);
-  return planFile.queue;
-}
-
-async function writePlanFile() {
-  clearPlanFileFeedback();
-  planFile.saving = true;
-  renderPlanFile();
-  const text = serializePlan(state);
-  const writable = await planFile.handle.createWritable();
-  await writable.write(text);
-  await writable.close();
-  planFile.lastModified = (await planFile.handle.getFile()).lastModified;
-  writeSync(text, text);
-  planFile.saving = false;
-  planFile.savedAt = Date.now();
-  planFile.savedTimer = setTimeout(() => {
-    planFile.savedTimer = null;
-    renderPlanFile();
-  }, 2400);
-  renderPlanFile();
-}
-
-// Whichever side changed since they were last in sync wins; if both did (or they never were), the user picks.
-async function syncPlanFile(file) {
-  file = file || await planFile.handle.getFile();
-  const text = await file.text();
-  const data = text.trim() ? parsePlan(text) : null;
-  const board = serializePlan(state);
-  const sync = readSync();
-  const fileChanged = text !== sync.file;
-  const boardChanged = board !== sync.board;
-  planFile.lastModified = file.lastModified;
-  planFile.connected = true;
-  planFile.error = '';
-  let useFile = data && fileChanged && (!boardChanged || isEmptyBoard(state));
-  if (data && fileChanged && !useFile && text !== board) {
-    const name = planFile.handle.name;
-    const choice = await choose({
-      title: 'Which plan do you want to keep?',
-      text: [sync.file
-        ? `${name} and the board in this browser have both changed since they were last in sync.`
-        : `${name} and the board in this browser are different.`,
-      `Loading ${name} replaces the board in this browser. Keeping this board saves it over ${name}.`],
-      choices: [{ label: 'Keep this board', value: 'board' }, null, { label: `Load ${name}`, value: 'file', class: 'primary' }],
-    });
-    if (!choice) {
-      planFile.connected = false;
-      renderPlanFile();
-      return;
-    }
-    useFile = choice === 'file';
-  }
-  if (useFile) {
-    clearPlanFileFeedback();
-    state = normalizeState(data);
-    save();
-    writeSync(text, serializePlan(state));
-    render();
-  } else if (text !== board) {
-    await writePlanFile();
-  } else {
-    writeSync(text, board);
-  }
-  renderPlanFile();
-}
-
-function savePlanFile() {
-  if (!planFile.connected) return;
-  queuePlanFile(async () => {
-    if (!planFile.connected) return;
-    const file = await planFile.handle.getFile();
-    // Changed outside the app (e.g. by git pull) since the last read or write: don't overwrite it blindly.
-    if (file.lastModified !== planFile.lastModified) await syncPlanFile(file);
-    else await writePlanFile();
-  });
-}
-
-// Picks up a newer file (e.g. after git pull) when the user comes back to the window.
-function checkPlanFile() {
-  if (!planFile.connected || dialog.open) return;
-  queuePlanFile(async () => {
-    if (!planFile.connected) return;
-    const file = await planFile.handle.getFile();
-    if (file.lastModified !== planFile.lastModified) await syncPlanFile(file);
-  });
-}
-
-function reportPlanFileError() {
-  if (planFile.error) alert(`Could not use ${planFile.handle.name}: ${planFile.error}`);
-}
-
-async function linkPlanFile(create) {
-  let handle;
-  try {
-    handle = create
-      ? await showSaveFilePicker({ suggestedName: 'plan.json', types: PLAN_FILE_TYPES })
-      : (await showOpenFilePicker({ types: PLAN_FILE_TYPES }))[0];
-    if (await handle.requestPermission({ mode: 'readwrite' }) !== 'granted') return;
-  } catch (err) {
-    if (err.name !== 'AbortError') alert(`Could not open the file: ${err.message}`);
-    return;
-  }
-  await setPlanFile(handle);
-  await queuePlanFile(() => syncPlanFile());
-  reportPlanFileError();
-}
-
-async function reconnectPlanFile() {
-  try {
-    if (await planFile.handle.requestPermission({ mode: 'readwrite' }) !== 'granted') return;
-  } catch (err) {
-    planFileFailed(err);
-    return;
-  }
-  await queuePlanFile(() => syncPlanFile());
-  reportPlanFileError();
-}
-
-async function planFileClicked() {
-  const name = planFile.handle?.name;
-  if (name && !planFile.connected && !planFile.error) {
-    reconnectPlanFile();
-    return;
-  }
-  if (planFile.connected) {
-    const choice = await choose({
-      title: name,
-      text: [
-        `Every change on the board is saved to ${name}.`,
-        'Before you start, get the latest version with git pull: the board loads it when you come back to this window. When you finish, commit and push the file so others get your changes.',
-      ],
-      choices: [{ label: 'Unlink', value: 'unlink', class: 'danger' }, null, { label: 'Link another file', value: 'link' }, { label: 'Close', class: 'primary' }],
-    });
-    if (choice === 'unlink') setPlanFile(null);
-    if (choice !== 'link') return;
-  }
-  const choice = await choose({
-    title: 'Link a plan file',
-    text: [
-      planFile.error && `Could not use ${name}: ${planFile.error}`,
-      'Keep the plan in a JSON file, such as plan.json in the repository folder, so others can open it after a git pull. Every change on the board is saved to the file.',
-      'Open the file if it already exists; otherwise create it from this board.',
-    ],
-    choices: [{ label: 'Cancel' }, null, { label: 'Create new file', value: 'create' }, { label: 'Open file', value: 'open', class: 'primary' }],
-  });
-  if (choice) linkPlanFile(choice === 'create');
-}
-
-function renderPlanFile() {
-  const button = document.getElementById('plan-file');
-  button.hidden = !planFile.supported;
-  const name = planFile.handle?.name;
-  const saving = planFile.connected && planFile.saving;
-  const saved = planFile.connected && planFile.savedTimer !== null;
-  const savedTime = planFile.savedAt ? new Date(planFile.savedAt).toLocaleTimeString() : '';
-  const [label, title] = !name ? ['Link plan file', 'Keep the board in a JSON file, such as plan.json in the repository']
-    : saving ? ['Saving…', `Saving to ${name} on this computer`]
-      : planFile.connected ? [saved ? '✓ Saved' : `✓ ${name}`, savedTime
-        ? `Last saved to ${name} at ${savedTime} on this computer. Commit and push to share on GitHub.`
-        : `Every change is saved to ${name} on this computer. Commit and push to share on GitHub.`]
-      : planFile.error ? [`⚠ ${name}`, `Could not use ${name}: ${planFile.error}`]
-        : [`Open ${name}`, `Click to let the browser use ${name} again`];
-  const labelElement = button.querySelector('.plan-file-label');
-  if (labelElement.textContent !== label) labelElement.textContent = label;
-  button.title = title;
-  button.dataset.saveState = saving ? 'saving' : saved ? 'saved' : 'idle';
-  button.classList.toggle('attention', Boolean(name) && !planFile.connected);
-}
-
-async function initPlanFile() {
-  renderPlanFile();
-  if (!planFile.supported) return;
-  try {
-    planFile.handle = (await handleStore('readonly', (s) => s.get('plan'))) || null;
-  } catch {
-    planFile.handle = null;
-  }
-  if (planFile.handle && await planFile.handle.queryPermission({ mode: 'readwrite' }) === 'granted') {
-    await queuePlanFile(() => syncPlanFile());
-  }
-  renderPlanFile();
-}
-
-// ---------- Wire up ----------
-
-document.getElementById('add-sprint').addEventListener('click', () => sprintForm(null));
-document.getElementById('add-epic').addEventListener('click', () => epicForm(null));
-document.getElementById('add-story').addEventListener('click', () => storyForm(null));
-document.getElementById('add-product').addEventListener('click', () => productForm(null));
-document.getElementById('empty-sprint').addEventListener('click', () => sprintForm(null));
-document.getElementById('empty-epic').addEventListener('click', () => epicForm(null));
-document.getElementById('demo').addEventListener('click', loadDemo);
-document.getElementById('settings').addEventListener('click', settingsForm);
-document.getElementById('export').addEventListener('click', exportData);
-const importInput = document.getElementById('import-file');
-document.getElementById('import').addEventListener('click', () => importInput.click());
-importInput.addEventListener('change', () => {
-  if (importInput.files[0]) importData(importInput.files[0]);
-  importInput.value = '';
-});
-dialog.addEventListener('click', (e) => {
-  if (e.target === dialog) dialog.close();
-});
-document.getElementById('plan-file').addEventListener('click', planFileClicked);
-window.addEventListener('focus', checkPlanFile);
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) checkPlanFile();
-});
-
-render();
-initPlanFile();

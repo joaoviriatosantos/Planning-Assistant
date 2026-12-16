@@ -301,8 +301,6 @@ button.link.calc:hover { color: var(--accent); }
 .epic .meta { grid-column: 3; display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; color: var(--muted); align-items: center; }
 .epic .meta a { color: var(--accent); text-decoration: none; }
 .epic .meta a:hover { text-decoration: underline; }
-.epic .meta .marker-add { border: 0; padding: 0 2px; color: var(--muted); background: transparent; font-size: 11px; }
-.epic .meta .marker-add:hover { color: var(--accent); background: transparent; text-decoration: underline; }
 .epic .reorder { margin-left: auto; display: flex; gap: 2px; opacity: 0; transition: opacity .12s; }
 .epic .reorder button { padding: 0 5px; font-size: 10px; line-height: 16px; border-color: var(--border-soft); color: var(--muted); }
 .epic:hover .handle, .epic:hover .reorder, .epic:focus-within .handle, .epic:focus-within .reorder { opacity: 1; }
@@ -327,32 +325,47 @@ button.link.calc:hover { color: var(--accent); }
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 32px;
-  min-width: 106px;
+  gap: 5px;
+  height: 26px;
+  min-width: 0;
+  width: max-content;
   max-width: calc(var(--col) - 16px);
-  padding: 6px 12px;
+  padding: 4px 6px;
   border: 1px solid var(--marker-border);
   border-radius: 8px;
   background: var(--marker-bg);
   color: var(--marker-color);
   box-shadow: 0 1px 2px rgba(40,35,25,.05);
   cursor: pointer;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 550;
   white-space: nowrap;
   transform: translateX(-50%);
 }
-.story-row .release-marker::before {
-  content: '';
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--marker-color);
-}
 .story-row .release-marker:hover { box-shadow: 0 2px 6px rgba(40,35,25,.12); }
+.story-row .release-marker:hover, .story-row .release-marker:focus-visible { z-index: 3; }
 .release-marker .marker-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.marker-tooltip {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: var(--text);
+  color: var(--surface);
+  font-size: 11px;
+  font-weight: 400;
+  visibility: hidden;
+}
+.release-marker:not([data-tooltip-dismissed]):hover .marker-tooltip {
+  visibility: visible;
+  transition: visibility 0s linear 500ms;
+}
+.release-marker:not([data-tooltip-dismissed]):focus-visible .marker-tooltip {
+  visibility: visible;
+  transition: none;
+}
 .release-marker.green { --marker-color: #1a7f37; --marker-border: #b4dfbe; --marker-bg: #f0fff4; }
 .release-marker.orange { --marker-color: #9a6700; --marker-border: #e5c982; --marker-bg: #fff8e6; }
 .release-marker.red { --marker-color: #cf222e; --marker-border: #f0b8b8; --marker-bg: #fff2f1; }
@@ -372,15 +385,20 @@ button.link.calc:hover { color: var(--accent); }
 }
 .cell.current { background: var(--current); }
 .cell.drop-target { background: var(--accent-soft); outline: 1.5px dashed var(--accent); outline-offset: -3px; }
+.cell-actions { display: flex; gap: 6px; opacity: 0; }
+.cell:hover .cell-actions, .cell:focus-within .cell-actions { opacity: 1; }
 .cell .add {
-  visibility: hidden;
+  flex: 1;
+  min-width: 0;
   border-style: dashed;
   color: var(--muted);
   background: transparent;
   font-size: 12px;
   padding: 2px;
 }
-.cell:hover .add { visibility: visible; }
+@media (hover: none) {
+  .cell-actions { opacity: 1; }
+}
 .epic .add {
   grid-column: 1 / -1;
   border-style: dashed;

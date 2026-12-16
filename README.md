@@ -1,58 +1,90 @@
 # Planning-Assistant
 
-A lightweight sprint planning board for teams that work across several products. Lay out topics by priority against your upcoming sprints, drop user stories into the grid, and see at a glance whether each sprint fits its capacity.
+A lightweight sprint planning board for one team working across several products. Arrange topics by priority, put stories into upcoming sprints, and see whether the plan fits the team's capacity.
 
 ## Run it
 
-No install or build step. Open `index.html` in a browser (double-click it, or `open index.html` on macOS).
+No install or build step. Open `index.html` in a browser (double-click it, or `open index.html` on macOS). Keep all the accompanying JavaScript and CSS files in the same folder.
 
-Plans are saved automatically in your browser's local storage. To share the plan with someone else, keep it in a file in the repository (see "Sharing the plan through the repository" below).
+Plans save automatically in your browser. Use **Export** for a JSON backup and **Import** to replace the board from a backup. To share through git, [link a plan file](#sharing-the-plan-through-the-repository).
 
-## How it works
+## Glossary
 
-The board assumes one team working across several products (a new board starts with Product A, Product B and Product C; rename them to your own): sprints and capacity are shared, a topic can belong to one or more products, and a story can belong to one product or be shared across all products of its topic.
+| Term | Meaning |
+|---|---|
+| Product | An area of work with its own colour and board tab. A new board has three placeholders you can rename. |
+| Sprint | A dated column of work for the whole team. |
+| Topic / epic | A priority row grouping related stories. The UI says **topic**; Jira and older saved data may say **epic**. |
+| Story | One card with a total story-point estimate, scheduled across one or more sprints. |
+| Shared story | One story belonging to all the products on its topic, not a separate copy for each product. |
+| Lane | A saved vertical position within a topic, so stories can line up across sprints. |
+| Marker | A named, coloured date on a topic, such as a production release; it consumes no capacity. |
+| View | **All products** or one product tab; filtering does not change the saved plan. |
+| Capacity | The team's available story points for a sprint, shared by every product. |
+| Plan file | A linked JSON file, normally `plan.json`, used to share the board through git. |
+| Decision | A deliberately chosen behaviour recorded in `STRUCTURE.md`; contributors must ask before reversing it. |
 
-- **All products (default view)**: every topic in one priority list, tagged and colour-coded by product. Click a product tab to see the roadmap for that product alone.
-- **Products**: click `+ Product` in the toolbar (next to `+ Story`) to add one: give it a short name (e.g. `Mobile`, up to 12 characters) and a colour. It gets its own tab and can be ticked on any topic. With a product tab selected, click `Edit` to rename it, change its colour or delete it. Deleting a product also deletes stories assigned specifically to it and topics that belong only to it; shared topics and shared stories stay with the remaining products. There must always be at least one product.
-- **Sprints** (columns): the current sprint has a pale-blue column and a solid blue `CURRENT` label; other columns stay neutral. `+ Sprint` pre-fills the next sprint: starting the Monday after the last sprint ends and ending on the Friday of the following week, with the same capacity. It's named `Sprint NN/YY`: the next number in the year the sprint starts (restarting at `01` each new year). Click a sprint name to edit or delete it (its stories move to the next sprint).
-- **Quarters and months**: two neutral bars above the sprints show which quarter and month each sprint falls in. A month that starts mid-sprint starts partway through that sprint's column.
-- **Capacity**: type the team's story-point capacity directly in each sprint header (hover or focus the number to see its input box). Values such as `16 / 40 · 24 free` are in story points, without repeating `pts`. The bar shows how much each product takes; the totals turn amber at 85% and red when over. In a product view, other products' share is greyed out but still counts against capacity.
-- **Capacity calculator**: click `Calculate` next to a sprint's capacity. Enter how many story points one team member delivers in a sprint, how many developers the team has, how many public holidays fall in the sprint, and each developer's own days off. Holidays and days off take whole or half days (`1`, `1,5` or `1.5`), so a half-day workshop counts too; each public holiday is a day off for every developer. It shows the expected capacity as you type, and `Use this capacity` sets it on the sprint. Only Monday to Friday count as working days. Each developer counts in proportion to the working days they're available, and the total is rounded down. The next sprint you calculate starts with the same points and team size, with no holidays or days off.
-- **Topics** (rows): a theme of work, such as a Jira epic or a group of related tasks. Ordered by priority, most urgent at the top. Reorder by dragging the `⋮⋮` handle or using ▲ ▼ (in a product view this moves the topic relative to that product's other topics). A topic can span several products (tick them all); shared topics show every product badge and appear in each of those product views with only that product's stories. Topic rows have no coloured side bars, matching the neutral **Topics** header. Click `+ topic` at the bottom of the topic list to add a new one there; no product is ticked to start with, so tick at least one. Optionally add a Jira key (e.g. `ABC-123`) or a full link; set the Jira base URL in **Settings** so keys become clickable links.
-- **Topic markers**: click `+ marker` on a topic to add a named marker, choose a date within a sprint and a colour (green, orange or red). A compact rectangular card appears on that topic's row, positioned on the selected day. Hover over it to see the full date; click it to edit or delete it. Markers do not affect story points or sprint capacity.
-- **Stories** (cards): short name and a product-colour dot (plus a product badge where a row mixes products). Points aren't shown on the card: set them in the story form; they count towards each sprint's capacity. A story starts in one sprint. Move the pointer to either side of its card: the cursor changes to a horizontal resize arrow, without showing any handles or bars. Drag there to extend or shorten the story across consecutive sprints; the card remains one story, with its total points divided equally among those sprints. For example, 12 points across three sprints counts as 4 in each sprint. You can also Tab to a side's resize control (shown by a keyboard focus outline) and use the left/right arrow keys; press Escape to cancel a resize. Drag the middle of the card to move the whole interval between sprints or topics, keeping its duration (a drop near the last sprint shifts the interval left if needed to fit). A story keeps its product if the new topic covers it, otherwise it takes that topic's first product. Stories without a topic go in the last row, the one with the `+ topic` button. Hover over a cell and click `+ story` to add one there; when creating a story, pick its topic under the product you want. Click a card to edit or delete it: its topic stays fixed, and the **Product** dropdown lets you choose one of that topic's products (or any product for a story without a topic). The **Sprint** selector moves the starting sprint, retaining the duration; choose an earlier sprint if the whole interval would not fit. `+ Story` is the primary toolbar button.
-- **Backup / share**: `Export` downloads all plans as JSON; `Import` restores them.
+## Plan work
 
-### Arrange stories vertically
+1. **Set up products.** Select a product tab and click **Edit** to rename, recolour or delete it. **+ Product** adds another (name up to 12 characters). There must always be at least one product.
+2. **Add sprints.** **+ Sprint** suggests the next two-week sprint and copies the previous capacity. Click a sprint's name to edit its dates or delete it. The current sprint is highlighted; quarter and month bars help you read the timeline.
+3. **Add topics.** Use **+ Topic**, or **+ topic** at the bottom of the board. Tick at least one product. Optionally enter a Jira key or URL; **Settings** supplies the base URL for keys. Reorder topics with the drag handle or arrow buttons.
+4. **Add stories.** Use **+ Story**, or hover over a cell and click **+ story**. Choose a topic under the product you want, and enter the total points. Click a card to edit or delete it; its product can change, while its topic stays fixed in the form.
 
-Drag the middle of a story card up or down within its topic to choose its row, without changing its sprints. A dashed **Move here** outline shows the destination. You can leave empty rows and align stories from different sprints; drop into the blank space below the cards to add another row. If the destination overlaps another story in the same sprints, that story moves down to the next free row. To use the keyboard, focus a card and press **Alt+Up** or **Alt+Down**.
+Deleting a product also deletes its specific stories and topics belonging only to it; shared work stays with the remaining products. Read deletion confirmations before proceeding.
 
-Positions are saved with the plan and stay the same when switching product tabs. Stories hidden by a product filter still reserve their positions, so cards never overlap when returning to **All products**. Horizontal dragging still changes sprints and dragging into another topic still changes the topic. Use the same updated app version on every computer: older versions do not preserve manual row positions.
+### Move and resize stories
 
-### Share a story across a topic's products
+Drag the middle of a card to another sprint or topic. Its duration stays the same; a drop near the last sprint shifts it left if necessary to fit. A story keeps its product when the destination topic supports it.
 
-For a topic with several products, edit a story and choose **All topic products** in **Product** instead of a specific product. When creating a story, choose the topic under the **All topic products** group. Its card has a neutral dot and a **Shared** badge, and appears in every product view covered by that topic. It is still one story: points are divided equally among its sprints and then among the topic's products, never counted twice. For example, 8 points over two sprints and two products counts as 4 per sprint, split into 2 per product.
+Move the pointer to either side of a card until the horizontal resize cursor appears, then drag to extend or shorten it. There are no visible resize bars. Alternatively, Tab to a side control and use Left/Right; Escape cancels a resize. Points are divided equally: 12 points across three sprints counts as 4 in each.
 
-Shared stories follow the topic's current products. If only one product remains, the story belongs to that product. Moving a shared story into another multi-product topic shares it across that topic's products; moving it to a single-product topic assigns that product. Without a topic, it needs one product: dragging to the last row uses the current product view, or the old topic's first product in **All products**. Deleting the topic assigns its first product. Existing stories keep their product unless you explicitly choose sharing. Use the updated app everywhere: older versions cannot preserve shared assignments.
+Drag up or down within the topic to choose a lane. The dashed **Move here** outline previews the position. Empty lanes are allowed; overlapping stories move down to make room. Keyboard users can focus a card and press **Alt+Up/Down**. Product tabs preserve these positions, including space reserved for hidden stories.
+
+### Share a story
+
+For a topic covering several products, choose **All topic products** in the story's **Product** dropdown, or choose its topic under that group when creating it. The card gets a **Shared** badge and appears in each associated product view.
+
+Points are never counted twice: 8 points over two sprints and two products counts as 4 per sprint, split into 2 per product. Shared stories follow changes to their topic's products. A story without a topic must belong to one product.
+
+### Set capacity
+
+Type the team's available points in each sprint header, or click **Calculate**. Enter points per team member, team size, public holidays and individual days off. Whole and half days are accepted (`1`, `1.5` or `1,5`). **Use this capacity** applies the result; future calculations remember the points and team size.
+
+The header shows planned points and remaining capacity. Amber means at least 85% used; red means over capacity. The bar splits the team load by product. A product tab greys out other products' shares but still counts them.
+
+### Add topic markers
+
+Hover over a sprint cell in a topic's roadmap row and click **+ marker**, beside **+ story**. Keyboard users can Tab to the same buttons; touch devices show them without hovering. The new marker belongs to that topic and starts with that sprint's first date. Enter a name, adjust the date within a sprint and pick green, orange or red.
+
+The compact text-only label sizes to its name, without a dot. Hover for **0.5 seconds** to see its date, or focus it with the keyboard to see the date immediately; Escape hides the tooltip. Click the label to edit or delete it. The row without a topic only offers **+ story**, because markers must belong to a topic.
 
 ## Sharing the plan through the repository
 
-The plan can live in a file, `plan.json`, in the repository folder, so whoever has access to the repository works on the same plan, one person at a time. Nothing is stored online other than in the repository itself. This needs **Chrome or Edge** (the `Link plan file` button doesn't appear in other browsers).
+The plan can live in `plan.json` in the repository folder, so everyone works on the same plan **one person at a time**. This needs **Chrome or Edge**; other browsers hide the file-linking button.
 
-**The first time**, on each computer:
-1. Get the latest version of the repository (`git pull`) and open `index.html` in Chrome or Edge.
-2. Click `Link plan file` in the toolbar:
-   - If `plan.json` is already in the repository folder, click `Open file` and pick it. The board loads it.
-   - If not (the very first time anyone does this), click `Create new file` and save it as `plan.json` in the repository folder. Your current board is saved into it.
-3. Allow the browser to edit the file when it asks.
+**First time on each computer:**
 
-From then on the button shows `✓ plan.json`, and every change on the board is saved to the file straight away.
+1. Get the latest repository (`git pull`) and open `index.html`.
+2. Click **Link plan file**. Choose **Open file** for an existing `plan.json`, or **Create new file** to save the current board into a new one.
+3. Allow the browser to edit it.
 
-While writing, the button shows `Saving…`. Once the file has been saved successfully, a green line travels once around the button and `✓ Saved` appears briefly, then returns to `✓ plan.json`. Hover over it to see the last save time. With reduced motion enabled, the green confirmation appears without animation. This confirms a save **on your computer**, not a push to GitHub; if saving fails, the button shows a warning instead.
+The button then shows **✓ plan.json** and board changes save to the file. **Saving…** followed by **✓ Saved** confirms a save on your computer, **not a GitHub push**. Hover for the last save time; a warning means saving failed.
 
 **Every time you work on the plan:**
-1. Before you start, `git pull` to get the other person's changes.
-2. Open the board. If the button says `Open plan.json`, click it and allow access (browsers ask again on each visit). The board loads the latest file. If the board is already open, it picks up the pulled file as soon as you come back to its window.
-3. When you finish, commit and push the file: `git add plan.json`, `git commit -m "Update plan"`, `git push`.
 
-If both the file and the board in your browser changed since they were last in sync (for example, you edited before clicking `Open plan.json`), the board asks which one to keep. Click `✓ plan.json` to unlink the file or link a different one. If two people edit at the same time and both push, git reports a conflict on `plan.json`; avoid that by always pulling first and pushing when you finish.
+1. Run `git pull` before editing.
+2. Open the board. If prompted, click **Open plan.json** and allow access again. An already-open board checks for pulled changes when you return to its window.
+3. When finished, share your plan changes: `git add plan.json`, `git commit -m "Update plan"`, then `git push`.
+
+If both the browser board and file changed, the app asks which to keep. Click **✓ plan.json** to unlink it or choose another file. Avoid simultaneous editing: git conflicts still need to be resolved outside the app.
+
+### Keep every computer up to date
+
+The app rejects a plan from a newer format before importing, loading or overwriting it. Update the repository and reload the page before trying again. A newer plan saved in browser storage locks the board instead of replacing that data; a newer linked file shows a warning and is disconnected from automatic saves.
+
+These safeguards only exist in this and later app releases. Previously downloaded older apps cannot be retroactively protected and may still lose markers, shared assignments or lanes when saving. Update every copy before editing shared plans, and keep exported backups.
+
+## Contributor reference
+
+See [STRUCTURE.md](STRUCTURE.md) for architecture, format invariants and deliberate behaviour decisions, and [AGENTS.md](AGENTS.md#testing) for contributor rules and the rerunnable regression commands. Node.js is needed only for development checks, not to use the board.
