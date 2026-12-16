@@ -10,6 +10,7 @@ const DEFAULT_PRODUCTS = [
 // Suggested colours for new products, used in order until each is taken.
 const PRODUCT_COLOURS = ['#0969da', '#8250df', '#1a7f37', '#bc4c00', '#bf3989', '#1b7c83', '#9a6700', '#cf222e', '#6e7781'];
 const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
+const MARKER_COLOURS = ['green', 'orange', 'red'];
 const MAX_PRODUCT_NAME = 12;
 const ALL = 'ALL';
 
@@ -23,6 +24,14 @@ const defaultProducts = () => DEFAULT_PRODUCTS.map((p) => ({ ...p }));
 
 function emptyState() {
   return { jiraBaseUrl: '', products: defaultProducts(), sprints: [], epics: [], stories: [] };
+}
+
+function isISODate(value) {
+  const match = typeof value === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const [, year, month, day] = match.map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 function normalizeProducts(list) {
@@ -85,6 +94,18 @@ function normalizeState(raw) {
     const list = Array.isArray(e.products) ? e.products : [e.product];
     e.products = ids.filter((p) => list.includes(p));
     if (!e.products.length) e.products = [ids[0]];
+    e.markers = (Array.isArray(e.markers) ? e.markers : []).map((marker, index) => {
+      if (!marker || typeof marker !== 'object') return null;
+      const name = typeof marker.name === 'string' ? marker.name.trim() : '';
+      const date = typeof marker.date === 'string' ? marker.date : '';
+      if (!name || !isISODate(date) || !MARKER_COLOURS.includes(marker.color)) return null;
+      return {
+        id: typeof marker.id === 'string' && marker.id ? marker.id : `marker-${index + 1}`,
+        name,
+        date,
+        color: marker.color,
+      };
+    }).filter(Boolean);
     delete e.product;
   });
   s.sprints.forEach((sp) => {
@@ -703,7 +724,7 @@ function epicForm(epic) {
     onSave: (d) => {
       const products = productIds().filter((p) => d.products.includes(p));
       if (!products.length) return 'Pick at least one product.';
-      const data = { name: d.name.trim(), products, jira: d.jira.trim() };
+      const data = { name: d.name.trim(), products, jira: d.jira.trim(), markers: epic?.markers || [] };
       if (epic) {
         Object.assign(epic, data);
       } else {
@@ -721,6 +742,47 @@ function epicForm(epic) {
     deleteConfirm: epic && `Delete topic "${epic.name}"? Its stories move to the last row, without a topic.`
       + (state.stories.some((s) => s.epicId === epic.id && s.product === null)
         ? ` Shared stories will belong to ${productName(epic.products[0])}.` : ''),
+  });
+}
+
+function markerForm(epic, marker) {
+  if (!state.sprints.length) {
+    if (confirm('Markers are placed on a sprint date. Add a sprint first?')) sprintForm(null);
+    return;
+  }
+  openForm({
+    title: marker ? 'Edit marker' : `New marker · ${epic.name}`,
+    fields: [
+      { name: 'name', label: 'Marker name', value: marker?.name, required: true },
+      {
+        name: 'date',
+        label: 'Date',
+        type: 'date',
+        value: marker?.date || sortedSprints()[0].start,
+        required: true,
+        hint: 'Choose a day inside a sprint. The marker is positioned on that date.',
+      },
+      {
+        name: 'color',
+        label: 'Text colour',
+        type: 'select',
+        options: MARKER_COLOURS.map((color) => ({ value: color, label: color[0].toUpperCase() + color.slice(1) })),
+        value: marker?.color || 'green',
+      },
+    ],
+    onSave: (d) => {
+      const date = typeof d.date === 'string' ? d.date : '';
+      if (!isISODate(date) || !sortedSprints().some((sprint) => sprint.start <= date && date <= sprint.end)) {
+        return 'Choose a date that falls inside one of the planned sprints.';
+      }
+      if (!MARKER_COLOURS.includes(d.color)) return 'Choose a marker colour.';
+      const data = { name: d.name.trim(), date, color: d.color };
+      if (marker) Object.assign(marker, data);
+      else epic.markers.push({ id: uid(), ...data });
+    },
+    onDelete: marker && (() => {
+      epic.markers = epic.markers.filter((item) => item.id !== marker.id);
+    }),
   });
 }
 
@@ -1087,6 +1149,7 @@ function epicCell(epic, index, visible) {
       link
         ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer', draggable: 'false' }, `${epicLinkLabel(epic)} ↗`)
         : epic.jira && h('span', { title: 'Set the Jira base URL in Settings to make this a link' }, epic.jira),
+      h('button', { type: 'button', class: 'marker-add', onClick: () => markerForm(epic, null) }, '+ marker'),
       h('span', { class: 'reorder' },
         h('button', {
           type: 'button',
@@ -1169,18 +1232,31 @@ function storyRow(epic, sprints) {
   const epicId = epic ? epic.id : null;
   const topicStories = state.stories.filter((s) => (s.epicId || null) === epicId);
   const stories = topicStories.filter(inView);
+  const markers = epic ? [...(epic.markers || [])].sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name)) : [];
+  const markerBand = markers.length ? markers.length * 38 + 4 : 0;
   const showProduct = view === ALL && (!epic || epic.products.length > 1);
   const laneCount = topicStories.reduce((count, story) => Math.max(count, story.lane + 1), 1);
   const cards = stories.map((story) => {
     const [start, end] = storyRange(story, sprints);
     const card = storyCard(story, showProduct);
     card.style.gridColumn = `${start + 1} / ${end + 2}`;
-    card.style.gridRow = String(story.lane + 1);
+    card.style.gridRow = String(story.lane + (markerBand ? 2 : 1));
     return card;
+  });
+  const markerEls = markers.map((marker, index) => {
+    const position = markerPosition(marker.date, sprints);
+    return h('button', {
+      type: 'button',
+      class: `release-marker ${marker.color}`,
+      title: `Scheduled for ${fmtDate(marker.date, true)} · click to edit`,
+      'aria-label': `${marker.name}, scheduled for ${fmtDate(marker.date, true)}. Click to edit.`,
+      style: `left:calc(${position * 100}%);top:${4 + index * 38}px`,
+      onClick: () => markerForm(epic, marker),
+    }, h('span', { class: 'marker-name' }, marker.name));
   });
   const row = h('div', {
     class: 'story-row',
-    style: `grid-column: 2 / -1; grid-template-columns: repeat(${sprints.length}, var(--col)); grid-template-rows: repeat(${laneCount}, minmax(44px, auto)) 44px`,
+    style: `grid-column: 2 / -1; grid-template-columns: repeat(${sprints.length}, var(--col)); grid-template-rows: ${markerBand ? `${markerBand}px ` : ''}repeat(${laneCount}, minmax(44px, auto)) 44px`,
     onDragover: (e) => {
       if (drag?.type !== 'story') return;
       e.preventDefault();
@@ -1191,7 +1267,7 @@ function storyRow(epic, sprints) {
       row.append(h('div', {
         class: 'story-drop-preview',
         'aria-hidden': 'true',
-        style: `grid-column: ${target.start + 1} / ${target.end + 2}; grid-row: ${target.lane + 1}`,
+        style: `grid-column: ${target.start + 1} / ${target.end + 2}; grid-row: ${target.lane + (markerBand ? 2 : 1)}`,
       }, 'Move here'));
     },
     onDragleave: (e) => { if (!row.contains(e.relatedTarget)) clearDropMarkers(); },
@@ -1205,12 +1281,13 @@ function storyRow(epic, sprints) {
     sprints.map((sprint, i) => h('div', {
       class: isCurrent(sprint) ? 'cell current' : 'cell',
       dataset: { sprint: sprint.id },
-      style: `grid-column: ${i + 1}; grid-row: 1 / ${laneCount + 2}`,
+      style: `grid-column: ${i + 1}; grid-row: 1 / ${laneCount + (markerBand ? 3 : 2)}`,
     }, h('button', {
         type: 'button',
         class: 'add',
         onClick: () => storyForm(null, { epicId, sprintId: sprint.id, product: epic ? productFor(epic) : undefined }),
       }, '+ story'))),
+    markerEls,
     cards,
   );
   const dropAt = (event) => {
@@ -1224,11 +1301,34 @@ function storyRow(epic, sprints) {
     const end = sprints.findIndex((s) => s.id === range.endSprintId);
     const heights = getComputedStyle(row).gridTemplateRows.split(' ').map(Number.parseFloat);
     let bottom = rect.top;
-    let lane = heights.findIndex((height) => { bottom += height; return event.clientY < bottom; });
-    if (lane < 0) lane = laneCount;
+    const rowIndex = heights.findIndex((height) => { bottom += height; return event.clientY < bottom; });
+    const lane = rowIndex < 0 ? laneCount : Math.max(0, Math.min(laneCount, rowIndex - (markerBand ? 1 : 0)));
     return { start, end, lane };
   };
   return row;
+}
+
+function markerPosition(date, sprints) {
+  const day = parseISO(date).getTime();
+  const dayMs = 86400000;
+  const containing = sprints.findIndex((sprint) => sprint.start <= date && date <= sprint.end);
+  if (containing >= 0) {
+    const sprint = sprints[containing];
+    const start = parseISO(sprint.start).getTime();
+    const duration = Math.max(1, Math.round((parseISO(sprint.end).getTime() - start) / dayMs) + 1);
+    const offset = Math.max(0, Math.round((day - start) / dayMs));
+    return (containing + Math.min(offset / duration, 1)) / sprints.length;
+  }
+  let nearest = { distance: Infinity, position: 0 };
+  sprints.forEach((sprint, index) => {
+    const start = parseISO(sprint.start).getTime();
+    const end = parseISO(sprint.end).getTime();
+    for (const [boundary, position] of [[start, index / sprints.length], [end, (index + 1) / sprints.length]]) {
+      const distance = Math.abs(day - boundary);
+      if (distance < nearest.distance) nearest = { distance, position };
+    }
+  });
+  return nearest.position;
 }
 
 function timeline(sprints) {
@@ -1296,7 +1396,7 @@ function settingsForm() {
 }
 
 // The format of export files and the plan file.
-const serializePlan = (s) => `${JSON.stringify({ version: 6, ...s }, null, 2)}\n`;
+const serializePlan = (s) => `${JSON.stringify({ version: 7, ...s }, null, 2)}\n`;
 
 function parsePlan(text) {
   const data = JSON.parse(text);
