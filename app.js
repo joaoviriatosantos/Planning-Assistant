@@ -718,17 +718,25 @@ function storyForm(story, defaults = {}) {
   const defaultProduct = defaultEpic
     ? productFor(defaultEpic, defaults.product)
     : defaults.product || (view === ALL ? productIds()[0] : view);
+  const storyEpic = story && epicById(story.epicId);
   openForm({
     title: story ? 'Edit story' : 'New story',
     fields: [
       { name: 'title', label: 'Short name', value: story?.title, required: true },
       { name: 'points', label: 'Story points', type: 'number', min: 0, step: 'any', value: story?.points ?? '' },
-      {
+      story ? {
+        name: 'product',
+        label: 'Product',
+        type: 'select',
+        options: productOptions().filter((p) => !storyEpic || storyEpic.products.includes(p.value)),
+        value: story.product,
+        hint: `Topic: ${storyEpic?.name ?? 'No topic'}. Drag the card to change its topic.`,
+      } : {
         name: 'epic',
         label: 'Topic',
         type: 'select',
         options: epicOptions(),
-        value: story ? epicValue(story.epicId, story.product) : epicValue(defaults.epicId, defaultProduct),
+        value: epicValue(defaults.epicId, defaultProduct),
       },
       {
         name: 'sprintId',
@@ -741,9 +749,11 @@ function storyForm(story, defaults = {}) {
     onSave: (d) => {
       const points = parsePoints(d.points);
       if (Number.isNaN(points)) return 'Story points must be a positive number.';
-      const sep = d.epic.indexOf('|');
-      const epic = epicById(d.epic.slice(0, sep));
-      const product = d.epic.slice(sep + 1);
+      const sep = story ? -1 : d.epic.indexOf('|');
+      const epic = epicById(story ? story.epicId : d.epic.slice(0, sep));
+      const product = story ? d.product : d.epic.slice(sep + 1);
+      if (!productIds().includes(product)) return 'Pick a product.';
+      if (epic && !epic.products.includes(product)) return 'Pick a product that belongs to the topic.';
       const data = {
         title: d.title.trim(),
         points,

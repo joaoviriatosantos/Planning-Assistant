@@ -65,4 +65,6 @@ There is no test suite. Validate every change like this:
 
 ## Working with the user
 
+Before applying any UI change, show the user one or two screenshots of the proposed UI, then ask whether to apply it. Local preview work may be used to produce the screenshots; wait for approval before finalizing the change. Publishing to GitHub still requires a separate explicit request to push.
+
 The person you're working with may not be a developer. Explain results in terms of what they'll see on the board, list any assumptions you made so they can correct them, and tell them how to open or refresh the app when something changes.
