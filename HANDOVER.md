@@ -1,31 +1,32 @@
 # Handover
 
-_Last updated: 2026-12-16 11:00 UTC · branch `joaoviriatosantos-story-product-selection` · built on `df40f36` · pushed to `main` with this handover · merged into main with this push_
+_Last updated: 2026-12-16 11:14 UTC · branch `joaoviriatosantos-story-product-selection` · built on `f5c3a32` · pushed to `main` with this handover · merged into main with this push_
 
 > True as of the time above; the repo may have moved on since. Check git (branch, commits, pushed and merged status) before acting on anything here.
 
 ## Goal
-Let users extend a story across consecutive sprints by dragging either side of its card, distributing its total points equally without duplicating the story.
+Keep story cards free of visible resize bars: dragging either side still changes the sprint range, indicated only by the horizontal resize cursor.
 
 ## Where the code is
-- The approved multi-sprint change (`df40f36`) and this handover are published directly to `main`. No remote feature branch or pull request is created.
+- The approved cursor-only resizing change (`f5c3a32`) and this handover are published directly to `main`. No remote feature branch or pull request is created.
 - The branch was rebased onto `origin/main` before publishing; there were no newer remote changes.
-- The earlier story-product edit (`afa3199`), UI refresh and plan-file behaviour remain. See `STRUCTURE.md` and `README.md`.
+- Multi-sprint stories (`df40f36`), fixed topics in story editing (`afa3199`), the UI refresh and plan-file behaviour remain. See `STRUCTURE.md` and `README.md`.
 - The repository is public and includes `plan.json`. It is user data: do not inspect, edit, commit or test against it.
 
 ## Latest changes
-- **Multi-sprint stories** (`df40f36`): a continuous card with left/right resize handles, total points and an equal per-sprint share. Both ends can extend or shrink in whole sprints; arrow keys work on focused handles, and Escape cancels an in-progress resize.
-- The user chose automatic equal distribution, saw two proposal screenshots, and approved implementation and publication. One story remains one record with unchanged total points, product and topic.
-- `storyRow()` uses a nested sprint grid and separate lanes for overlapping cards. Dragging the middle moves the whole duration; late drops shift the interval left to fit. The existing form's Sprint selector moves the starting sprint, preserving duration, and rejects starts too late to fit.
-- Saved/exported data is version 4: `sprintId` is the start and `endSprintId` the end. Older stories remain single-sprint stories. Sprint deletion retains remaining covered sprints or moves a single-sprint story to a neighbour. See the invariants in `STRUCTURE.md`.
-- Syntax and headless Chrome checks passed: pointer resize on both ends, shrinking, bounds, keyboard, Escape, persistence/reload, equal and fractional capacity shares, non-overlapping lanes, product filtering, cell creation, form editing, dragging, sprint deletion, old/v1 migration and invalid/reversed ranges. Linked-file writes and external reloads used browser-private storage, never the real `plan.json`. Temporary tooling and the server were removed.
-- The repository-only UI approval rule remains in `AGENTS.md`: show 1-2 screenshots, then ask for approval. Approval authorizes applying and publishing to `main`, unless explicitly limited to local work.
+- **No visible resize grips** (`f5c3a32`): removed the coloured side bars and grip marks in `styles.css`. The existing side buttons remain transparent at rest, on hover, during resizing and on touch devices; the pointer changes to `ew-resize` at the edges. Keyboard focus outlines and arrow-key resizing remain accessible.
+- The user rejected a hover-only grips proposal and explicitly requested no grips at all, only a resize cursor. The revised screenshot was approved for implementation and publication.
+- `README.md` and `STRUCTURE.md` describe the updated interaction. There are no JavaScript or data-model changes in this update.
+- Syntax and headless Chrome checks passed: transparent backgrounds and absent grip pseudo-elements at rest, on hover, while resizing and in touch mode; resize cursor, both-end dragging, keyboard focus/arrows, old-format migration and reload. The real `plan.json` was not used. Temporary preview/test tooling was removed.
+- **Multi-sprint behaviour** remains: one continuous card and one record; total points are divided equally across the inclusive sprint range. Both ends resize in whole sprints; Escape cancels. Dragging the middle moves the whole duration. Sprint deletion retains remaining covered sprints or moves single-sprint work to a neighbour.
+- Prior checks for multi-sprint stories covered capacity, collision-free lanes, filtering, creation/editing/moving, sprint deletion, old/v1 migration, invalid/reversed ranges and private linked-file persistence/external reloads.
+- The repository-only UI approval rule is in `AGENTS.md`: show 1-2 screenshots, then ask for approval. Approval authorizes applying and publishing to `main`, unless explicitly limited to local work.
 
 ## In progress
 - Nothing.
 
 ## Next steps
-1. In the user's usual working copy, run `git pull` and refresh `index.html` in Chrome/Edge. Drag a card's side handle to extend it; drag its middle to move the whole interval.
+1. In the user's usual working copy, run `git pull` and refresh `index.html` in Chrome/Edge. Move the pointer to a card's side until it becomes a horizontal resize arrow, then drag; drag the middle to move the whole interval.
 2. Follow the screenshot-and-approval rule in `AGENTS.md` before finalizing future UI changes.
 3. After editing the shared plan, commit and push `plan.json`. Avoid simultaneous edits; collaborators should pull before their own edit.
 
