@@ -348,27 +348,23 @@ button.link.calc:hover { color: var(--accent); }
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 9px 23px;
+  padding: 8px 14px;
   position: relative;
-  min-height: 58px;
   display: flex;
   gap: 8px;
-  align-items: center;
+  align-items: baseline;
   cursor: grab;
   box-shadow: 0 1px 2px rgba(40,35,25,.05);
   transition: box-shadow .12s, border-color .12s;
 }
-.range-copy { flex: 1; min-width: 0; }
-.range-detail { margin-top: 3px; font-size: 11px; color: var(--muted); }
 .range-edge {
-  position: absolute; top: 14px; bottom: 14px; width: 12px; padding: 0;
+  position: absolute; top: 0; bottom: 0; width: 10px; padding: 0;
   border: 0; border-radius: 4px; cursor: ew-resize; touch-action: none;
 }
 .range-edge, .range-edge:hover { background: transparent; }
-.range-edge.start { left: 3px; }
-.range-edge.end { right: 3px; }
+.range-edge.start { left: 0; }
+.range-edge.end { right: 0; }
 .card.resizing { border-color: var(--accent); cursor: ew-resize; }
-.card .points { white-space: nowrap; }
 .card::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--product); transform: translateY(-1px); }
 .card:hover { border-color: color-mix(in srgb, var(--product) 35%, var(--border)); box-shadow: 0 2px 6px rgba(40,35,25,.08); }
 .card.dragging { opacity: .4; }

@@ -744,10 +744,6 @@ function shiftedStoryRange(story, sprintId) {
   return { sprintId: sprints[start].id, endSprintId: sprints[start + length - 1].id };
 }
 
-function storyRangeLabel(story, count) {
-  return `${count} ${count === 1 ? 'sprint' : 'sprints'} · ${fmtPoints((Number(story.points) || 0) / count)} points / sprint`;
-}
-
 function resizeStory(story, side, event, card) {
   if (event.button !== 0) return;
   event.preventDefault();
@@ -762,7 +758,6 @@ function resizeStory(story, side, event, card) {
   };
   const preview = () => {
     card.style.gridColumn = `${range[0] + 1} / ${range[1] + 2}`;
-    card.querySelector('.range-detail').textContent = storyRangeLabel(story, range[1] - range[0] + 1);
   };
   const move = (e) => {
     if (e.pointerId !== event.pointerId) return;
@@ -1069,8 +1064,6 @@ function epicCell(epic, index, visible) {
 }
 
 function storyCard(story, showProduct) {
-  const [start, end] = storyRange(story);
-  const count = end - start + 1;
   const edge = (side) => h('button', {
     type: 'button',
     class: `range-edge ${side}`,
@@ -1115,11 +1108,8 @@ function storyCard(story, showProduct) {
     },
   },
     edge('start'),
-    h('div', { class: 'range-copy' },
-      h('span', { class: 'title' }, story.title),
-      h('div', { class: 'range-detail' }, storyRangeLabel(story, count))),
+    h('span', { class: 'title' }, story.title),
     showProduct && productBadge(story.product),
-    h('span', { class: 'points', title: 'Total story points' }, `${fmtPoints(Number(story.points) || 0)} total`),
     edge('end'),
   );
   return el;
