@@ -1,32 +1,30 @@
 # Handover
 
-_Last updated: 2026-12-16 11:24 UTC · branch `joaoviriatosantos-story-product-selection` · built on `274015d` · pushed to `main` with this handover · merged into main with this push_
+_Last updated: 2026-12-16 11:29 UTC · branch `joaoviriatosantos-topicos-sem-barras` · built on `d5b9d23` · pushed to `main` with this handover · merged into main with this push_
 
 > True as of the time above; the repo may have moved on since. Check git (branch, commits, pushed and merged status) before acting on anything here.
 
 ## Goal
-Keep the sprint planning board easy to use, with compact story cards and clear multi-sprint planning.
+Keep the planning board visually simple, with neutral topic rows matching the Topics header.
 
 ## Where the code is
-- All work is published to `origin/main`; current branch `joaoviriatosantos-story-product-selection` is at the same commit before this handover update. No remote feature branch or pull request is created.
-- Recent feature commits: `df40f36` (multi-sprint stories), `f5c3a32` (remove visible resize grips), and `dfde930` (compact story cards). Earlier story product editing: `afa3199`.
-- Repository and product behaviour are documented in `STRUCTURE.md` and `README.md`; working and UI approval rules are in `AGENTS.md`.
-- The repository is public and includes `plan.json`. It is user data: do not inspect, edit, commit or test against it.
+- This session publishes its approved change and this handover directly to `origin/main`. No remote feature branch or pull request is created.
+- Latest feature commit: `d5b9d23` (remove topic side bars). Earlier work includes `dfde930` (compact story cards), `f5c3a32` (invisible resize grips) and `df40f36` (multi-sprint stories).
+- See `STRUCTURE.md` for features and data invariants, `README.md` for usage and `AGENTS.md` for contributor rules.
 
 ## Latest changes
-- Story cards show the title and product only. Their side zones remain invisible and use the horizontal resize cursor. Drag either side to adjust the inclusive sprint range; total points remain in the edit form and are divided equally across the sprints for capacity.
-- Editing a story keeps its topic fixed and allows selecting one product from the topic. The sprint selector moves the range without changing its duration.
-- Version-4 plans use `sprintId` and `endSprintId`; earlier plans normalize to single-sprint stories. See `STRUCTURE.md` for range, migration and capacity invariants.
-- Headless Chrome verified resizing, points/capacity, story editing, compatibility with earlier saved plans and plan-file sync using browser-private storage. The actual `plan.json` was not used.
-- User's UI workflow: show one or two screenshots, then ask for approval. Approval authorizes direct publication to `main` unless the user limits it to local work.
+- Removed coloured side bars from both single-product and shared topic rows, matching the neutral Topics header. Product badges remain unchanged.
+- Removed unused stripe-generation code from `epicCell()` and the associated CSS. No saved-plan data or schema changed.
+- The user approved the screenshot proposal and direct publication to main.
+- Verified syntax, actual rendering of both topic types, badges, topic editing and previous-format story migration in headless Chrome with synthetic data. The real `plan.json` was not used.
 
 ## In progress
-- Nothing. Worktree is clean.
+- Nothing; the approved change is complete.
 
 ## Next steps
-1. For future UI changes, show the proposed screenshot(s) and wait for approval before applying; approved proposals can be published directly to `main`.
-2. In the user's usual working copy, run `git pull` and refresh `index.html` in Chrome/Edge to pick up published changes.
-3. Treat `plan.json` as user data; after the user edits the shared plan, they commit and push it separately.
+1. In the user's usual working copy, run `git pull` and refresh `index.html` in Chrome/Edge.
+2. For future UI changes, show proposed screenshots and wait for approval before applying and publishing.
+3. Keep `plan.json` separate: users commit and push their own plan data.
 
 ## Open questions for João
 - Whether to move the repository into an organization.
@@ -34,6 +32,7 @@ Keep the sprint planning board easy to use, with compact story cards and clear m
 - Capacity-calculator assumptions, product reordering and the default topic for `+ Story` remain unconfirmed; current behaviour is documented in `STRUCTURE.md`.
 
 ## Watch out for
-- Earlier app versions do not support version-4 multi-sprint ranges and do not account for their capacity correctly.
-- Adding or reordering sprints changes which intermediate sprints fall between a story's endpoints.
-- A local plan-file save is not a GitHub push; the linked file is specific to the path the user selected. File linking requires Chrome or Edge.
+- Earlier app versions do not support version-4 multi-sprint ranges or their capacity calculations.
+- Adding or reordering sprints changes the intermediate sprints covered by a story's endpoints.
+- A local plan-file save is not a GitHub push; file linking requires Chrome or Edge.
+- The repository is public. Do not inspect, edit, commit or test against the team's `plan.json`.
