@@ -16,8 +16,8 @@ const ALL = 'ALL';
 // ---------- State ----------
 // One team, one set of sprints (with team capacity). Products have a stable `id` (what topics and
 // stories reference) plus an editable name and colour. Topics (stored as `epics`) belong to one or
-// more products and are kept in a single global priority order; each story belongs to one
-// product, which is always one of its topic's products.
+// more products and are kept in a single global priority order. A story belongs to one product,
+// or uses product: null to share all products of a multi-product topic.
 
 const defaultProducts = () => DEFAULT_PRODUCTS.map((p) => ({ ...p }));
 
@@ -87,15 +87,6 @@ function normalizeState(raw) {
     if (!e.products.length) e.products = [ids[0]];
     delete e.product;
   });
-  s.stories.forEach((st) => {
-    const epic = s.epics.find((e) => e.id === st.epicId);
-    if (epic) {
-      if (!epic.products.includes(st.product)) st.product = epic.products[0];
-    } else {
-      st.epicId = null;
-      if (!ids.includes(st.product)) st.product = ids[0];
-    }
-  });
   s.sprints.forEach((sp) => {
     const c = sp.capacityCalc;
     const valid = c && Number(c.perPerson) > 0 && Array.isArray(c.daysOff) && c.daysOff.length
@@ -114,8 +105,17 @@ function defaultSprintId(sprints) {
   return (sorted.find((s) => s.end >= today) || sorted[sorted.length - 1])?.id ?? null;
 }
 
-// There is no backlog: every story must sit in a sprint.
+// Keep story membership, sprint ranges and lanes valid after loading or editing a plan.
 function scheduleOrphans(s) {
+  const products = s.products.map((p) => p.id);
+  s.stories.forEach((story) => {
+    const epic = s.epics.find((e) => e.id === story.epicId);
+    if (epic) story.product = productFor(epic, story.product, null);
+    else {
+      story.epicId = null;
+      if (!products.includes(story.product)) story.product = products[0];
+    }
+  });
   const fallback = defaultSprintId(s.sprints);
   const sorted = [...s.sprints].sort((a, b) => a.start.localeCompare(b.start));
   const ids = new Set(sorted.map((sp) => sp.id));
@@ -155,17 +155,19 @@ function commit() {
 
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
 
-const inView = (item) => view === ALL || item.product === view;
+const inView = (story) => view === ALL || storyProducts(story).includes(view);
 const visibleEpics = () => state.epics.filter((e) => view === ALL || e.products.includes(view));
 const epicById = (id) => state.epics.find((e) => e.id === id);
 const productIds = () => state.products.map((p) => p.id);
 const productById = (id) => state.products.find((p) => p.id === id);
 const productName = (id) => productById(id)?.name ?? id;
+const storyProducts = (story) => story.product === null ? epicById(story.epicId).products : [story.product];
 
-// The product a story gets in a topic: the preferred one if the topic has it, else the current view's, else the topic's first.
-function productFor(epic, preferred) {
+// A null preference shares a multi-product topic; otherwise prefer membership, the view, then the first product.
+function productFor(epic, preferred, fallback = view) {
+  if (preferred === null && epic.products.length > 1) return null;
   if (epic.products.includes(preferred)) return preferred;
-  if (epic.products.includes(view)) return view;
+  if (epic.products.includes(fallback)) return fallback;
   return epic.products[0];
 }
 
@@ -367,18 +369,21 @@ function openForm({ title, fields, onSave, onDelete, deleteLabel = 'Delete', del
 const productOptions = () => state.products.map((p) => ({ value: p.id, label: p.name }));
 
 // Topics are stored as `epics` (and stories' `epicId`) to keep saved plans and exports compatible.
-// Topic select values are "<topic id>|<product id>", or "none|<product id>" for a story without a topic;
-// a topic shared by several products is listed under each of them.
-const epicValue = (epicId, product) => `${epicId || 'none'}|${product}`;
+// An empty product component shares all of a topic's products; "none" is only valid with a product.
+const epicValue = (epicId, product) => `${epicId || 'none'}|${product ?? ''}`;
 
 function epicOptions() {
   const products = view === ALL ? productIds() : [view];
-  return products.flatMap((product) => [
-    ...state.epics
-      .filter((e) => e.products.includes(product))
-      .map((e) => ({ value: epicValue(e.id, product), label: e.name, group: productName(product) })),
-    { value: epicValue(null, product), label: 'No topic', group: productName(product) },
-  ]);
+  return [
+    ...visibleEpics().filter((e) => e.products.length > 1)
+      .map((e) => ({ value: epicValue(e.id, null), label: e.name, group: 'All topic products' })),
+    ...products.flatMap((product) => [
+      ...state.epics
+        .filter((e) => e.products.includes(product))
+        .map((e) => ({ value: epicValue(e.id, product), label: e.name, group: productName(product) })),
+      { value: epicValue(null, product), label: 'No topic', group: productName(product) },
+    ]),
+  ];
 }
 
 function sprintOptions() {
@@ -398,7 +403,7 @@ function nextProductColour() {
   return PRODUCT_COLOURS.find((c) => !used.has(c)) || PRODUCT_COLOURS[state.products.length % PRODUCT_COLOURS.length];
 }
 
-// Deleting a product deletes its stories and the topics that only it has; shared topics keep their other products.
+// Only single-product stories are deleted; shared stories follow their topic's remaining products.
 function productUsage(id) {
   const ownTopics = state.epics.filter((e) => e.products.length === 1 && e.products[0] === id);
   return {
@@ -414,7 +419,7 @@ function deleteProduct(id) {
   state.products = state.products.filter((p) => p.id !== id);
   state.epics = state.epics.filter((e) => !gone.has(e.id));
   state.epics.forEach((e) => { e.products = e.products.filter((p) => p !== id); });
-  state.stories = state.stories.filter((s) => s.product !== id);
+  state.stories = state.stories.filter((s) => s.product !== id && !gone.has(s.epicId));
   if (view === id) view = ALL;
 }
 
@@ -701,17 +706,21 @@ function epicForm(epic) {
       const data = { name: d.name.trim(), products, jira: d.jira.trim() };
       if (epic) {
         Object.assign(epic, data);
-        // Stories of a product the topic no longer covers move to its first product.
-        state.stories.forEach((s) => { if (s.epicId === epic.id && !products.includes(s.product)) s.product = products[0]; });
       } else {
         state.epics.push({ id: uid(), ...data });
       }
     },
     onDelete: epic && (() => {
       state.epics = state.epics.filter((e) => e.id !== epic.id);
-      state.stories.forEach((s) => { if (s.epicId === epic.id) s.epicId = null; });
+      state.stories.forEach((s) => {
+        if (s.epicId !== epic.id) return;
+        s.epicId = null;
+        if (s.product === null) s.product = epic.products[0];
+      });
     }),
-    deleteConfirm: epic && `Delete topic "${epic.name}"? Its stories move to the last row, without a topic.`,
+    deleteConfirm: epic && `Delete topic "${epic.name}"? Its stories move to the last row, without a topic.`
+      + (state.stories.some((s) => s.epicId === epic.id && s.product === null)
+        ? ` Shared stories will belong to ${productName(epic.products[0])}.` : ''),
   });
 }
 
@@ -834,9 +843,13 @@ function storyForm(story, defaults = {}) {
         name: 'product',
         label: 'Product',
         type: 'select',
-        options: productOptions().filter((p) => !storyEpic || storyEpic.products.includes(p.value)),
-        value: story.product,
-        hint: `Topic: ${storyEpic?.name ?? 'No topic'}. Drag the card to change its topic.`,
+        options: [
+          ...(storyEpic?.products.length > 1 ? [{ value: '', label: 'All topic products' }] : []),
+          ...productOptions().filter((p) => !storyEpic || storyEpic.products.includes(p.value)),
+        ],
+        value: story.product ?? '',
+        hint: `Topic: ${storyEpic?.name ?? 'No topic'}. ` + (storyEpic?.products.length > 1
+          ? 'Shared stories appear under all its products.' : 'Drag the card to change its topic.'),
       } : {
         name: 'epic',
         label: 'Topic',
@@ -857,9 +870,13 @@ function storyForm(story, defaults = {}) {
       if (Number.isNaN(points)) return 'Story points must be a positive number.';
       const sep = story ? -1 : d.epic.indexOf('|');
       const epic = epicById(story ? story.epicId : d.epic.slice(0, sep));
-      const product = story ? d.product : d.epic.slice(sep + 1);
-      if (!productIds().includes(product)) return 'Pick a product.';
-      if (epic && !epic.products.includes(product)) return 'Pick a product that belongs to the topic.';
+      const product = (story ? d.product : d.epic.slice(sep + 1)) || null;
+      if (product === null) {
+        if (!epic || epic.products.length < 2) return 'Sharing requires a topic with more than one product.';
+      } else {
+        if (!productIds().includes(product)) return 'Pick a product.';
+        if (epic && !epic.products.includes(product)) return 'Pick a product that belongs to the topic.';
+      }
       const sprints = sortedSprints();
       const selectedSprint = sprints.findIndex((s) => s.id === d.sprintId);
       if (selectedSprint < 0) return 'Pick a sprint.';
@@ -893,9 +910,11 @@ function storyForm(story, defaults = {}) {
 function moveStory(id, epicId, sprintId, lane) {
   const story = state.stories.find((s) => s.id === id);
   if (!story) return;
+  const previousProducts = storyProducts(story);
   story.epicId = epicId;
   Object.assign(story, shiftedStoryRange(story, sprintId));
   if (epicId) story.product = productFor(epicById(epicId), story.product);
+  else if (story.product === null) story.product = previousProducts.includes(view) ? view : previousProducts[0];
   else if (view !== ALL) story.product = view;
   story.lane = lane;
   assignStoryLanes(state, story.id);
@@ -960,8 +979,12 @@ function renderViews() {
 
 function loadBlock(sprintStories, capacity) {
   const used = sumPoints(sprintStories);
+  const shares = sprintStories.flatMap((story) => {
+    const products = storyProducts(story);
+    return products.map((product) => ({ product, points: (Number(story.points) || 0) / products.length }));
+  });
   const byProduct = productIds()
-    .map((product) => ({ product, pts: sumPoints(sprintStories.filter((s) => s.product === product)) }))
+    .map((product) => ({ product, pts: sumPoints(shares.filter((s) => s.product === product)) }))
     .filter((x) => x.pts > 0);
   const scale = Math.max(capacity || 0, used) || 1;
   const pct = capacity ? used / capacity : 0;
@@ -1084,6 +1107,8 @@ function epicCell(epic, index, visible) {
 }
 
 function storyCard(story, showProduct) {
+  const shared = story.product === null;
+  const products = storyProducts(story).map(productName).join(', ');
   const edge = (side) => h('button', {
     type: 'button',
     class: `range-edge ${side}`,
@@ -1110,11 +1135,11 @@ function storyCard(story, showProduct) {
     },
   });
   const el = h('div', {
-    class: 'card',
+    class: shared ? 'card shared' : 'card',
     draggable: 'true',
     tabindex: '0',
-    title: `${productName(story.product)} · drag to arrange · Alt+Up/Down to change row · click to edit`,
-    dataset: { id: story.id, product: story.product },
+    title: `${shared ? `All topic products: ${products}` : products} · drag to arrange · Alt+Up/Down to change row · click to edit`,
+    dataset: shared ? { id: story.id } : { id: story.id, product: story.product },
     onDragstart: (e) => {
       e.stopPropagation();
       startDrag(e, 'story', story.id, el);
@@ -1134,7 +1159,7 @@ function storyCard(story, showProduct) {
   },
     edge('start'),
     h('span', { class: 'title' }, story.title),
-    showProduct && productBadge(story.product),
+    shared ? h('span', { class: 'badge', title: products }, 'Shared') : showProduct && productBadge(story.product),
     edge('end'),
   );
   return el;
@@ -1271,7 +1296,7 @@ function settingsForm() {
 }
 
 // The format of export files and the plan file.
-const serializePlan = (s) => `${JSON.stringify({ version: 5, ...s }, null, 2)}\n`;
+const serializePlan = (s) => `${JSON.stringify({ version: 6, ...s }, null, 2)}\n`;
 
 function parsePlan(text) {
   const data = JSON.parse(text);

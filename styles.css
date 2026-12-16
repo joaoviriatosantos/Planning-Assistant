@@ -367,6 +367,7 @@ button.link.calc:hover { color: var(--accent); }
   box-shadow: 0 1px 2px rgba(40,35,25,.05);
   transition: box-shadow .12s, border-color .12s;
 }
+.card.shared { --product: var(--muted); --product-soft: #eeede8; }
 .range-edge {
   position: absolute; top: 0; bottom: 0; width: 10px; padding: 0;
   border: 0; border-radius: 4px; cursor: ew-resize; touch-action: none;

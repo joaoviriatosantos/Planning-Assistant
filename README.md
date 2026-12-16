@@ -10,10 +10,10 @@ Plans are saved automatically in your browser's local storage. To share the plan
 
 ## How it works
 
-The board assumes one team working across several products (a new board starts with Product A, Product B and Product C; rename them to your own): sprints and capacity are shared, a topic can belong to one or more products, and each story belongs to exactly one product.
+The board assumes one team working across several products (a new board starts with Product A, Product B and Product C; rename them to your own): sprints and capacity are shared, a topic can belong to one or more products, and a story can belong to one product or be shared across all products of its topic.
 
 - **All products (default view)**: every topic in one priority list, tagged and colour-coded by product. Click a product tab to see the roadmap for that product alone.
-- **Products**: click `+ Product` in the toolbar (next to `+ Story`) to add one: give it a short name (e.g. `Mobile`, up to 12 characters) and a colour. It gets its own tab and can be ticked on any topic. With a product tab selected, click `Edit` to rename it, change its colour or delete it. Deleting a product also deletes its stories and the topics that belong only to it; topics shared with other products stay. There must always be at least one product.
+- **Products**: click `+ Product` in the toolbar (next to `+ Story`) to add one: give it a short name (e.g. `Mobile`, up to 12 characters) and a colour. It gets its own tab and can be ticked on any topic. With a product tab selected, click `Edit` to rename it, change its colour or delete it. Deleting a product also deletes stories assigned specifically to it and topics that belong only to it; shared topics and shared stories stay with the remaining products. There must always be at least one product.
 - **Sprints** (columns): the current sprint has a pale-blue column and a solid blue `CURRENT` label; other columns stay neutral. `+ Sprint` pre-fills the next sprint: starting the Monday after the last sprint ends and ending on the Friday of the following week, with the same capacity. It's named `Sprint NN/YY`: the next number in the year the sprint starts (restarting at `01` each new year). Click a sprint name to edit or delete it (its stories move to the next sprint).
 - **Quarters and months**: two neutral bars above the sprints show which quarter and month each sprint falls in. A month that starts mid-sprint starts partway through that sprint's column.
 - **Capacity**: type the team's story-point capacity directly in each sprint header (hover or focus the number to see its input box). Values such as `16 / 40 · 24 free` are in story points, without repeating `pts`. The bar shows how much each product takes; the totals turn amber at 85% and red when over. In a product view, other products' share is greyed out but still counts against capacity.
@@ -27,6 +27,12 @@ The board assumes one team working across several products (a new board starts w
 Drag the middle of a story card up or down within its topic to choose its row, without changing its sprints. A dashed **Move here** outline shows the destination. You can leave empty rows and align stories from different sprints; drop into the blank space below the cards to add another row. If the destination overlaps another story in the same sprints, that story moves down to the next free row. To use the keyboard, focus a card and press **Alt+Up** or **Alt+Down**.
 
 Positions are saved with the plan and stay the same when switching product tabs. Stories hidden by a product filter still reserve their positions, so cards never overlap when returning to **All products**. Horizontal dragging still changes sprints and dragging into another topic still changes the topic. Use the same updated app version on every computer: older versions do not preserve manual row positions.
+
+### Share a story across a topic's products
+
+For a topic with several products, edit a story and choose **All topic products** in **Product** instead of a specific product. When creating a story, choose the topic under the **All topic products** group. Its card has a neutral dot and a **Shared** badge, and appears in every product view covered by that topic. It is still one story: points are divided equally among its sprints and then among the topic's products, never counted twice. For example, 8 points over two sprints and two products counts as 4 per sprint, split into 2 per product.
+
+Shared stories follow the topic's current products. If only one product remains, the story belongs to that product. Moving a shared story into another multi-product topic shares it across that topic's products; moving it to a single-product topic assigns that product. Without a topic, it needs one product: dragging to the last row uses the current product view, or the old topic's first product in **All products**. Deleting the topic assigns its first product. Existing stories keep their product unless you explicitly choose sharing. Use the updated app everywhere: older versions cannot preserve shared assignments.
 
 ## Sharing the plan through the repository
 
