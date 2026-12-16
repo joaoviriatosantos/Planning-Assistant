@@ -284,10 +284,6 @@ button.link.calc:hover { color: var(--accent); }
   gap: 4px 8px;
   align-content: start;
 }
-.epic[data-product] { border-left: 3px solid var(--product); }
-/* Topics shared by several products get a stripe in each product's colour. */
-.epic.shared { border-left-color: transparent; }
-.epic.shared::before { content: ''; position: absolute; top: 0; bottom: 0; left: -3px; width: 3px; background: var(--stripe); }
 .epic.no-epic { background: #fafaf8; color: var(--muted); }
 .epic .handle { cursor: grab; color: var(--muted); user-select: none; line-height: 20px; opacity: 0; transition: opacity .12s; }
 .epic .rank {

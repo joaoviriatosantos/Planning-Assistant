@@ -1011,14 +1011,10 @@ function epicCell(epic, index, visible) {
 
   const link = epicLink(epic);
   const shared = epic.products.length > 1;
-  const stripe = epic.products
-    .map((p, i, all) => `${productById(p).color} ${(i / all.length) * 100}% ${((i + 1) / all.length) * 100}%`)
-    .join(', ');
   const el = h('div', {
-    class: shared ? 'epic shared' : 'epic',
+    class: 'epic',
     draggable: 'true',
     dataset: { id: epic.id, product: epic.products[0] },
-    style: shared ? `--stripe: linear-gradient(${stripe})` : null,
     onDragstart: (e) => startDrag(e, 'epic', epic.id, el),
     onDragend: () => endDrag(el),
     onDragover: (e) => {
