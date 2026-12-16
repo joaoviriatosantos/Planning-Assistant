@@ -240,12 +240,36 @@
       "jira": ""
     },
     {
+      "id": "lspcxvmmxpy1tn3",
+      "name": "OBP M2",
+      "products": [
+        "GBS"
+      ],
+      "jira": ""
+    },
+    {
       "id": "6fxfim6mxor8hml",
       "name": "Superbowl Perf Tests",
       "products": [
         "GBS",
         "GBM",
         "TTS"
+      ],
+      "jira": ""
+    },
+    {
+      "id": "yi9yy80mxpych4s",
+      "name": "BlueGreen Deployment",
+      "products": [
+        "GBS"
+      ],
+      "jira": ""
+    },
+    {
+      "id": "xfx082vmxpy67t4",
+      "name": "Pulsar Source",
+      "products": [
+        "GBS"
       ],
       "jira": ""
     },
@@ -261,6 +285,14 @@
     {
       "id": "gcuxy2qmxotxugb",
       "name": "Decommissioning",
+      "products": [
+        "sac4t13mxot0wad"
+      ],
+      "jira": ""
+    },
+    {
+      "id": "z28j5vfmxpxq04f",
+      "name": "StreamNative",
       "products": [
         "sac4t13mxot0wad"
       ],
@@ -283,6 +315,102 @@
       "epicId": "gcuxy2qmxotxugb",
       "product": "sac4t13mxot0wad",
       "sprintId": "zx4rujtmxoovrom"
+    },
+    {
+      "id": "d0j40fgmxpxswzg",
+      "title": "Performance Tooling",
+      "points": 0,
+      "epicId": "7sjxip5mxor7zo6",
+      "product": "GBM",
+      "sprintId": "a20nhsfmxop3fn9"
+    },
+    {
+      "id": "0464j8cmxpxutd0",
+      "title": "Solve Migration Problem",
+      "points": 0,
+      "epicId": "7sjxip5mxor7zo6",
+      "product": "GBM",
+      "sprintId": "60q4xqtmxoovola"
+    },
+    {
+      "id": "flowy42mxpyef1v",
+      "title": "Performance Tooling",
+      "points": 0,
+      "epicId": "7sjxip5mxor7zo6",
+      "product": "GBM",
+      "sprintId": "r1c5wcpmxoolj72"
+    },
+    {
+      "id": "wpndoa6mxpxvr1c",
+      "title": "Investigate Pulsar Latency",
+      "points": 0,
+      "epicId": "7sjxip5mxor7zo6",
+      "product": "GBM",
+      "sprintId": "r1c5wcpmxoolj72"
+    },
+    {
+      "id": "0d4xx5vmxpxrlo0",
+      "title": "Investigate Pulsar Latency",
+      "points": 0,
+      "epicId": "7sjxip5mxor7zo6",
+      "product": "GBM",
+      "sprintId": "a20nhsfmxop3fn9"
+    },
+    {
+      "id": "15ttaflmxpxwv46",
+      "title": "User Preference Bug",
+      "points": 0,
+      "epicId": "7sjxip5mxor7zo6",
+      "product": "GBM",
+      "sprintId": "a20nhsfmxop3fn9"
+    },
+    {
+      "id": "95kz8aymxpxzkj3",
+      "title": "MigrationDay",
+      "points": 0,
+      "epicId": "7sjxip5mxor7zo6",
+      "product": "GBM",
+      "sprintId": "zx4rujtmxoovrom"
+    },
+    {
+      "id": "d4zqb31mxpy2bv3",
+      "title": "Choice Count + BetBreakdown",
+      "points": 0,
+      "epicId": "lspcxvmmxpy1tn3",
+      "product": "GBS",
+      "sprintId": "r1c5wcpmxoolj72"
+    },
+    {
+      "id": "p9c5ov9mxpy8oxn",
+      "title": "Performance Tests",
+      "points": 0,
+      "epicId": "6fxfim6mxor8hml",
+      "product": "GBS",
+      "sprintId": "60q4xqtmxoovola"
+    },
+    {
+      "id": "20k3totmxpyfm7b",
+      "title": "Solve Migration Problem",
+      "points": 0,
+      "epicId": "7sjxip5mxor7zo6",
+      "product": "GBM",
+      "sprintId": "r1c5wcpmxoolj72"
+    },
+    {
+      "id": "3are81rmxpyfsgs",
+      "title": "E2E Tests with UI Team",
+      "points": 0,
+      "epicId": "7sjxip5mxor7zo6",
+      "product": "GBM",
+      "sprintId": "60q4xqtmxoovola"
+    },
+    {
+      "id": "7nbzr9fmxpyjmub",
+      "title": "CAB",
+      "points": 0,
+      "epicId": "7sjxip5mxor7zo6",
+      "product": "GBM",
+      "sprintId": "r1c5wcpmxoolj72"
     }
   ]
 }
