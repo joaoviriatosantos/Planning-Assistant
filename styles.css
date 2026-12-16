@@ -362,10 +362,9 @@ button.link.calc:hover { color: var(--accent); }
 .range-detail { margin-top: 3px; font-size: 11px; color: var(--muted); }
 .range-edge {
   position: absolute; top: 14px; bottom: 14px; width: 12px; padding: 0;
-  display: flex; justify-content: center; align-items: center; gap: 2px;
-  border: 0; border-radius: 4px; background: #edf3f8; cursor: ew-resize; touch-action: none;
+  border: 0; border-radius: 4px; cursor: ew-resize; touch-action: none;
 }
-.range-edge::before, .range-edge::after { content: ''; width: 2px; height: 14px; border-radius: 2px; background: #567b9d; }
+.range-edge, .range-edge:hover { background: transparent; }
 .range-edge.start { left: 3px; }
 .range-edge.end { right: 3px; }
 .card.resizing { border-color: var(--accent); cursor: ew-resize; }
