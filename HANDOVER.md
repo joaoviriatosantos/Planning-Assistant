@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-16 15:37 UTC · branch `joaoviriatosantos-topic-markers` · built on `1b2c716` · pushed to `main` with this handover · merged into main with this push_
+_Last updated: 2026-12-16 15:40 UTC · branch `joaoviriatosantos-topic-markers` · built on `111c9ef` · pushed to `main` with this handover · merged into main with this push_
 
 > True as of the time above; the repo may have moved on since. Check git (branch, commits, pushed and merged status) before acting on anything here.
 
@@ -8,16 +8,17 @@ _Last updated: 2026-12-16 15:37 UTC · branch `joaoviriatosantos-topic-markers` 
 Add topic markers such as `PROD` to show when a topic is scheduled to go live, without changing story planning or sprint capacity.
 
 ## Where the code is
-- The approved marker feature and this handover publish directly to `origin/main`; no remote feature branch or pull request is created.
-- Feature implementation: `1b2c716`. See `STRUCTURE.md` for data and behaviour, `README.md` for usage, and `AGENTS.md` for contributor rules.
+- Marker support is merged to `origin/main` with this handover; no PR or remote feature branch was created.
+- The current feature branch is `joaoviriatosantos-topic-markers`. This worktree's local `main` ref may lag `origin/main`; fetch before using it.
+- See `STRUCTURE.md` for behaviour and data invariants, `README.md` for usage, and `AGENTS.md` for contributor rules.
 
 ## Latest changes
-- Topics can have named rectangular marker cards with a date and green, orange or red colour. Cards sit on the topic's row at the selected sprint day; hover shows the full date and click opens edit/delete.
-- Plans now serialize as version 7. Existing plans normalize to an empty marker list; story assignments and capacity are unchanged.
-- README and STRUCTURE describe markers. Headless Chrome verified marker display, colours, creation, editing, date validation, v6 migration, story/capacity preservation and no browser errors.
+- Commit `1b2c716` adds named rectangular marker cards on topic rows. Each has a date and green, orange or red colour; hover shows the full date and click opens edit/delete.
+- Plans serialize as version 7. Existing plans normalize to an empty marker list; stories and capacity are unchanged.
+- README and STRUCTURE are updated. Headless Chrome verified marker display, colours, create/edit/delete, date validation, v6 migration, story/capacity preservation and no browser errors.
 
 ## In progress
-- Nothing; the approved change is ready to publish with this handover.
+- Nothing; the feature is merged and the workspace is clean.
 
 ## Next steps
 1. In the user's usual working copy, run `git pull` and refresh `index.html` in Chrome/Edge.
