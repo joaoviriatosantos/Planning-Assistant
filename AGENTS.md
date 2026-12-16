@@ -60,11 +60,11 @@ There is no test suite. Validate every change like this:
 
 - Use the git identity already configured in the repository; don't change it.
 - Commit with a short imperative subject (e.g. "Add quarter and month bars above the sprints").
-- **No pull requests, no extra branches on GitHub (decision).** `main` is the only shared branch. Each session commits on its own local branch. When the user says "push", bring in anything new on `main` (`git fetch && git rebase origin/main`), rewrite `HANDOVER.md` so it describes what's being pushed (run `/handover`, commit `Update handover notes`), then publish straight to it: `git push origin HEAD:main`. `main` must never be ahead of its handover. Never push the session branch itself, and only push when the user asks.
+- **No pull requests, no extra branches on GitHub (decision).** `main` is the only shared branch. Each session commits on its own local branch. When the user says "push" or approves a proposed UI change shown in screenshots, bring in anything new on `main` (`git fetch && git rebase origin/main`), rewrite `HANDOVER.md` so it describes what's being pushed (run `/handover`, commit `Update handover notes`), then publish straight to it: `git push origin HEAD:main`. `main` must never be ahead of its handover. Never push the session branch itself, and only push with the user's request or screenshot-proposal approval.
 - At the start of a session, bring the branch up to date with `main` (`git fetch && git merge --ff-only origin/main`).
 
 ## Working with the user
 
-Before applying any UI change, show the user one or two screenshots of the proposed UI, then ask whether to apply it. Local preview work may be used to produce the screenshots; wait for approval before finalizing the change. Publishing to GitHub still requires a separate explicit request to push.
+Before applying any UI change, show the user one or two screenshots of the proposed UI, then ask whether to apply it. Local preview work may be used to produce the screenshots; wait for approval before finalizing the change. Approval of the screenshot proposal authorizes applying the change and publishing it directly to `main`, without a separate push confirmation, unless the user explicitly limits approval to local work.
 
 The person you're working with may not be a developer. Explain results in terms of what they'll see on the board, list any assumptions you made so they can correct them, and tell them how to open or refresh the app when something changes.

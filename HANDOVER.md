@@ -1,38 +1,40 @@
 # Handover
 
-_Last updated: 2026-12-16 10:13 UTC · branch `joaoviriatosantos-ui-refresh-preview` · built on `f32d537` · pushed to `main` with this handover · merged into main with this push_
+_Last updated: 2026-12-16 10:29 UTC · branch `joaoviriatosantos-story-product-selection` · built on `afa3199` · pushed to `main` with this handover · merged into main with this push_
 
 > True as of the time above; the repo may have moved on since. Check git (branch, commits, pushed and merged status) before acting on anything here.
 
 ## Goal
-Keep the planning board easy to use, with a restrained professional UI and a clear, safe workflow for sharing its plan file through Git.
+Keep a story's topic fixed in its edit modal and let users choose its product instead, while preserving saved plans.
 
 ## Where the code is
-- `main` contains the UI refresh (`137b4cb`) and a user plan-file update (`46e8d63`). The current branch was fast-forwarded to `main`, then to the newest handover-only commit (`f32d537`).
-- No implementation is in progress. This handover is the only new change to publish.
+- The approved story-edit change (`afa3199`) and this handover are published directly to `main`. No remote feature branch or pull request is created.
+- The branch was rebased onto `origin/main` before publishing; there were no newer remote changes.
+- The previous UI refresh and plan-file behaviour remain intact. See `STRUCTURE.md` and `README.md`.
 - The repository is public and includes `plan.json`. It is user data: do not inspect, edit, commit or test against it.
 
 ## Latest changes
-- **UI refresh** (`137b4cb`): warm neutral surfaces, blue primary `+ Story`, quieter secondary actions, compact cards with product dots and plain point numbers. Existing product colours and saved plans are preserved.
-- User choices: the topic-column header says only centred `Topics`, with no side bar; sprint headers omit repeated `pts`; the current sprint uses a pale-blue column and solid blue `CURRENT` label; quarter/month bars remain neutral. Topic product stripes stay, and reorder controls show on hover or keyboard focus. See `STRUCTURE.md`.
-- The app writes to the JSON file explicitly linked by the user, and separately to browser storage. A local `✓ Saved` confirms only the local file write; commit/push is a separate manual step.
-- Clarified Git routine: a `git pull` is only needed when `origin/main` may contain changes missing from the local checkout (for example another collaborator's push or an app update). If the local checkout is already current, no new changes need pulling. Pull before editing shared work to avoid basing edits on a stale plan; commit and push the plan file after editing.
-- UI and save behaviour are documented in `README.md` and `STRUCTURE.md`. UI behavior was verified in headless Chrome, including v1 migration and simulated linked-file save/reload; the real `plan.json` was not used in testing.
+- **Story editing** (`afa3199`): the topic selector is replaced by a single-product dropdown. The topic name appears as read-only context. Only that topic's products are offered, even in a filtered product view; stories without a topic can select any product. Dragging still changes topics, and creating stories keeps the existing topic selector.
+- The user confirmed one product per story, approved the screenshot preview, then explicitly requested publication to GitHub.
+- **UI approval workflow**: show one or two proposal screenshots, then ask for approval before applying UI changes. The user clarified that approval authorizes both applying and publishing directly to `main`, without a separate push confirmation, unless explicitly limited to local work. This repository-only rule is recorded in `AGENTS.md`.
+- `README.md` and `STRUCTURE.md` describe the new story-edit behaviour; the data model is unchanged.
+- Syntax and headless Chrome checks passed: product selection, fixed topics, persistence/reload, filtering, invalid selections, cancel, creation, deletion and drag. Older plans without product lists and v1 browser storage were exercised. Linked-file writes and external reloads used browser-private storage, never the real `plan.json`. Temporary test tooling and the local server were removed.
 
 ## In progress
 - Nothing.
 
 ## Next steps
-1. In the user's working copy, pull `main` before editing if GitHub may have newer changes; refresh `index.html` in Chrome/Edge. Reauthorize the linked plan file if the button says `Open plan.json`.
-2. After editing the shared plan, commit and push `plan.json`. Avoid simultaneous edits; collaborators should pull before their own edit.
-3. If repository ownership is to move to an organization, coordinate with an administrator before changing the remote or app project.
+1. In the user's usual working copy, run `git pull` and refresh `index.html` in Chrome/Edge to see the published change. Reauthorize the linked plan file if the button says `Open plan.json`.
+2. For future UI changes, follow the screenshot-and-approval rule in `AGENTS.md` before finalizing them; approval also authorizes publication to `main` unless explicitly limited to local work.
+3. After editing the shared plan, commit and push `plan.json`. Avoid simultaneous edits; collaborators should pull before their own edit.
 
 ## Open questions for João
 - Whether to move the repository into an organization.
 - Whether browser-local storage should continue alongside the linked plan file.
-- Product-view defaults for new topics, capacity-calculator assumptions, product reordering and the default topic for `+ Story` remain unconfirmed; current behaviour is documented in `STRUCTURE.md`.
+- Capacity-calculator assumptions, product reordering and the default topic for `+ Story` remain unconfirmed; current behaviour is documented in `STRUCTURE.md`.
 
 ## Watch out for
+- A local session commit does not update the user's usual working copy. Publish to `main`, then pull in that copy and refresh the browser.
 - The browser's file handle is associated with a file path; open the app from the working copy containing the linked plan.
-- The board's file-conflict dialog does not resolve Git merge conflicts. Avoid simultaneous plan edits.
-- File linking requires Chrome or Edge; Safari and Firefox hide the button.
+- A local `✓ Saved` confirms only the linked-file write, not a GitHub push.
+- The board's file-conflict dialog does not resolve Git merge conflicts. File linking requires Chrome or Edge.
