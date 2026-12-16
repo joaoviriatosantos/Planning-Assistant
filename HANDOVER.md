@@ -1,29 +1,31 @@
 # Handover
 
-_Last updated: 2026-12-16 15:40 UTC · branch `joaoviriatosantos-topic-markers` · built on `111c9ef` · pushed to `main` with this handover · merged into main with this push_
+_Last updated: 2026-12-16 16:10 UTC · branch `joaoviriatosantos-planning-assistant-quality-improvements` · built on `8ad9f58` · pushed to `main` with this handover_
 
 > True as of the time above; the repo may have moved on since. Check git (branch, commits, pushed and merged status) before acting on anything here.
 
 ## Goal
-Add topic markers such as `PROD` to show when a topic is scheduled to go live, without changing story planning or sprint capacity.
+Improve maintainability, regression coverage, documentation and newer-format safety without dependencies or a build step, and ship the user's screenshot-approved marker redesign.
 
 ## Where the code is
-- Marker support is merged to `origin/main` with this handover; no PR or remote feature branch was created.
-- The current feature branch is `joaoviriatosantos-topic-markers`. This worktree's local `main` ref may lag `origin/main`; fetch before using it.
-- See `STRUCTURE.md` for behaviour and data invariants, `README.md` for usage, and `AGENTS.md` for contributor rules.
+- Commit `8ad9f58` and this handover are on `origin/main`; no PR or remote feature branch was created.
+- See `STRUCTURE.md` for architecture and saved-plan invariants, `README.md` for usage and the glossary, and `AGENTS.md` for contributor rules and test commands.
 
 ## Latest changes
-- Commit `1b2c716` adds named rectangular marker cards on topic rows. Each has a date and green, orange or red colour; hover shows the full date and click opens edit/delete.
-- Plans serialize as version 7. Existing plans normalize to an empty marker list; stories and capacity are unchanged.
-- README and STRUCTURE are updated. Headless Chrome verified marker display, colours, create/edit/delete, date validation, v6 migration, story/capacity preservation and no browser errors.
+- `app.js` was split into classic scripts loaded in order: `core.js` (pure plan logic), `app.js` (UI), `plan-file.js` (linked-file sync), `startup.js` (wiring). Direct `file://` use still works.
+- New dependency-free regressions: `node --test tests/*.test.cjs` (20 tests: migrations, normalization, shared stories, lanes, capacity, persistence safety).
+- Plan format version 7 now also covers browser storage. Future or malformed versions are rejected before loading or writing: browser data locks the board, linked files disconnect without being modified, imports are refused.
+- Startup now initialises date helpers before restoring a saved plan.
+- Markers: `+ marker` sits beside `+ story` in each topic's sprint cell (not under the topic name) and defaults to that sprint's start. Labels are compact, text-only and sized to their text. The date tooltip appears after 0.5 s on hover, immediately on keyboard focus; Escape hides it.
+- Docs: v7 corrected, glossary added to README, README/STRUCTURE de-duplicated, handover cadence limited to meaningful transitions and pushes.
+- Verified with the Node suite and headless Chrome (v6 migration, v7 editing, future-version rejection, linked-file save, marker interactions), no browser errors.
 
 ## In progress
-- Nothing; the feature is merged and the workspace is clean.
+- Nothing; the work is pushed and the workspace is clean.
 
 ## Next steps
-1. In the user's usual working copy, run `git pull` and refresh `index.html` in Chrome/Edge.
-2. Click `+ marker` on a topic, enter a name and a date within a sprint, then choose its colour. Click a marker card to edit or delete it.
-3. Keep `plan.json` separate: users commit and push their own plan data.
+1. In the usual working copy, run `git pull` and refresh `index.html` in Chrome/Edge.
+2. Make sure everyone who edits the plan pulls this version before editing again.
 
 ## Open questions for João
 - Whether to move the repository into an organization.
@@ -31,6 +33,7 @@ Add topic markers such as `PROD` to show when a topic is scheduled to go live, w
 - Capacity-calculator assumptions, product reordering and the default topic for `+ Story` remain unconfirmed; current behaviour is documented in `STRUCTURE.md`.
 
 ## Watch out for
-- Older app versions cannot display or edit markers. Marker dates must be inside a sprint when created; if sprint dates later move, the marker remains at the nearest sprint boundary.
-- A local plan-file save is not a GitHub push; file linking requires Chrome or Edge.
-- The repository is public. Do not inspect, edit, commit or test against the team's `plan.json`.
+- Older app copies don't have the newer-format guard and can still drop markers, shared stories or lanes when saving. Update every copy.
+- Keep the script order in `index.html`; `core.js` must load before `app.js`.
+- File System Access has no atomic compare-and-swap; keep to one editor at a time.
+- The repository is public. Never inspect, edit, commit or test against the team's `plan.json`.
