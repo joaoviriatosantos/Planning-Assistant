@@ -61,6 +61,8 @@ Hover over a sprint cell in a topic's roadmap row and click **+ marker**, beside
 
 The compact text-only label sizes to its name, without a dot. Hover for **0.5 seconds** to see its date, or focus it with the keyboard to see the date immediately; Escape hides the tooltip. Click the label to edit or delete it. The row without a topic only offers **+ story**, because markers must belong to a topic.
 
+Markers share a line whenever there is space, even across different sprints. Only labels that would overlap move to another line; later markers reuse the first available line. Their dates and your story lanes stay unchanged.
+
 ## Sharing the plan through the repository
 
 The plan can live in `plan.json` in the repository folder, so everyone works on the same plan **one person at a time**. This needs **Chrome or Edge**; other browsers hide the file-linking button.

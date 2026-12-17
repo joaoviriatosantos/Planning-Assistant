@@ -6,6 +6,7 @@ const {
   normalizeState, resolveProduct, resolveStoryProducts, assignStoryLanes,
   storiesInSprint, productLoads, sumPoints, workingDays, expectedCapacity, parseDays,
   serializePlan, parsePlan, PlanVersionError, PlanValidationError, safeHttpUrl, MAX_PLAN_BYTES, PLAN_LIMITS,
+  packMarkerLines,
 } = require('../core.js');
 
 function plan() {
@@ -128,6 +129,27 @@ test('inclusive range endpoints collide even when only their boundary sprint ove
   s.stories.push({ ...s.stories[0], id: 'y', sprintId: 's2', endSprintId: 's3' });
   assignStoryLanes(s);
   assert.deepEqual(s.stories.map((story) => story.lane), [0, 1]);
+});
+
+test('markers in distant sprints share one line instead of stacking by index', () => {
+  assert.deepEqual(packMarkerLines([{ left: 100, right: 140 }, { left: 500, right: 540 }]),
+    { lines: [0, 0], lineCount: 1 });
+});
+
+test('overlapping marker extents wrap, while later markers reuse the first available line', () => {
+  assert.deepEqual(packMarkerLines([
+    { left: 70, right: 130 },
+    { left: 70, right: 170 },
+    { left: 160, right: 200 },
+    { left: 155, right: 215 },
+  ]), { lines: [0, 1, 0, 2], lineCount: 3 });
+});
+
+test('marker packing leaves an eight-pixel gap and stacks labels just inside it', () => {
+  assert.deepEqual(packMarkerLines([{ left: 0, right: 40 }, { left: 48, right: 80 }]),
+    { lines: [0, 0], lineCount: 1 });
+  assert.deepEqual(packMarkerLines([{ left: 0, right: 40 }, { left: 47.9, right: 80 }]),
+    { lines: [0, 1], lineCount: 2 });
 });
 
 test('capacity splits total points over chronological sprints then products without duplication', () => {

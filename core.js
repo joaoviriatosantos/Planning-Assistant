@@ -337,6 +337,21 @@ function assignStoryLanes(s, preferredId) {
   }
 }
 
+function packMarkerLines(bounds, gap = 8) {
+  const occupied = [];
+  const lines = bounds.map(({ left, right }) => {
+    let line = occupied.findIndex((intervals) => intervals.every(([start, end]) =>
+      right + gap <= start || left >= end + gap));
+    if (line < 0) {
+      line = occupied.length;
+      occupied.push([]);
+    }
+    occupied[line].push([left, right]);
+    return line;
+  });
+  return { lines, lineCount: occupied.length };
+}
+
 
 // Browser storage, export files and the linked plan file share one versioned format.
 function serializePlan(s) {
@@ -389,6 +404,6 @@ if (typeof module !== 'undefined' && module.exports) {
     emptyState, normalizeState, migrateV1, scheduleOrphans, resolveProduct, resolveStoryProducts,
     storyRange, assignStoryLanes, workingDays, expectedCapacity, parseDays, sumPoints,
     serializePlan, parsePlan, storiesInSprint, productLoads, PlanVersionError,
-    PlanValidationError, safeHttpUrl, MAX_PLAN_BYTES, PLAN_LIMITS,
+    PlanValidationError, safeHttpUrl, MAX_PLAN_BYTES, PLAN_LIMITS, packMarkerLines,
   };
 }

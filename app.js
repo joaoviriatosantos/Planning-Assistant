@@ -1061,17 +1061,17 @@ function storyRow(epic, sprints) {
   const topicStories = state.stories.filter((s) => (s.epicId || null) === epicId);
   const stories = topicStories.filter(inView);
   const markers = epic ? [...(epic.markers || [])].sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name)) : [];
-  const markerBand = markers.length ? markers.length * 38 + 4 : 0;
+  const hasMarkers = markers.length > 0;
   const showProduct = view === ALL && (!epic || epic.products.length > 1);
   const laneCount = topicStories.reduce((count, story) => Math.max(count, story.lane + 1), 1);
   const cards = stories.map((story) => {
     const [start, end] = storyRange(story, sprints);
     const card = storyCard(story, showProduct);
     card.style.gridColumn = `${start + 1} / ${end + 2}`;
-    card.style.gridRow = String(story.lane + (markerBand ? 2 : 1));
+    card.style.gridRow = String(story.lane + (hasMarkers ? 2 : 1));
     return card;
   });
-  const markerEls = markers.map((marker, index) => {
+  const markerEls = markers.map((marker) => {
     const position = markerPosition(marker.date, sprints);
     const tooltipId = `marker-date-${uid()}`;
     return h('button', {
@@ -1079,7 +1079,7 @@ function storyRow(epic, sprints) {
       class: `release-marker ${marker.color}`,
       'aria-label': `${marker.name}. Click to edit.`,
       'aria-describedby': tooltipId,
-      style: `left:calc(${position * 100}%);top:${4 + index * 38}px`,
+      style: `left:calc(${position * 100}%);top:4px`,
       onClick: () => markerForm(epic, marker),
       onKeydown: (e) => {
         if (e.key === 'Escape') e.currentTarget.dataset.tooltipDismissed = 'true';
@@ -1093,7 +1093,7 @@ function storyRow(epic, sprints) {
   });
   const row = h('div', {
     class: 'story-row',
-    style: `grid-column: 2 / -1; grid-template-columns: repeat(${sprints.length}, var(--col)); grid-template-rows: ${markerBand ? `${markerBand}px ` : ''}repeat(${laneCount}, minmax(44px, auto)) 44px`,
+    style: `grid-column: 2 / -1; grid-template-columns: repeat(${sprints.length}, var(--col)); grid-template-rows: ${hasMarkers ? 'var(--marker-band, 42px) ' : ''}repeat(${laneCount}, minmax(44px, auto)) 44px`,
     onDragover: (e) => {
       if (drag?.type !== 'story') return;
       e.preventDefault();
@@ -1104,7 +1104,7 @@ function storyRow(epic, sprints) {
       row.append(h('div', {
         class: 'story-drop-preview',
         'aria-hidden': 'true',
-        style: `grid-column: ${target.start + 1} / ${target.end + 2}; grid-row: ${target.lane + (markerBand ? 2 : 1)}`,
+        style: `grid-column: ${target.start + 1} / ${target.end + 2}; grid-row: ${target.lane + (hasMarkers ? 2 : 1)}`,
       }, 'Move here'));
     },
     onDragleave: (e) => { if (!row.contains(e.relatedTarget)) clearDropMarkers(); },
@@ -1118,7 +1118,7 @@ function storyRow(epic, sprints) {
     sprints.map((sprint, i) => h('div', {
       class: isCurrent(sprint) ? 'cell current' : 'cell',
       dataset: { sprint: sprint.id },
-      style: `grid-column: ${i + 1}; grid-row: 1 / ${laneCount + (markerBand ? 3 : 2)}`,
+      style: `grid-column: ${i + 1}; grid-row: 1 / ${laneCount + (hasMarkers ? 3 : 2)}`,
     }, h('div', { class: 'cell-actions' }, h('button', {
         type: 'button',
         class: 'add',
@@ -1144,10 +1144,18 @@ function storyRow(epic, sprints) {
     const heights = getComputedStyle(row).gridTemplateRows.split(' ').map(Number.parseFloat);
     let bottom = rect.top;
     const rowIndex = heights.findIndex((height) => { bottom += height; return event.clientY < bottom; });
-    const lane = rowIndex < 0 ? laneCount : Math.max(0, Math.min(laneCount, rowIndex - (markerBand ? 1 : 0)));
+    const lane = rowIndex < 0 ? laneCount : Math.max(0, Math.min(laneCount, rowIndex - (hasMarkers ? 1 : 0)));
     return { start, end, lane };
   };
   return row;
+}
+
+function layoutMarkers(row) {
+  const markers = [...row.querySelectorAll('.release-marker')];
+  if (!markers.length) return;
+  const { lines, lineCount } = packMarkerLines(markers.map((marker) => marker.getBoundingClientRect()));
+  markers.forEach((marker, index) => { marker.style.top = `${4 + lines[index] * 38}px`; });
+  row.style.setProperty('--marker-band', `${4 + lineCount * 38}px`);
 }
 
 function markerPosition(date, sprints) {
@@ -1208,6 +1216,8 @@ function renderBoard() {
   const isEmpty = state.sprints.length === 0 && state.epics.length === 0 && state.stories.length === 0;
   board.hidden = isEmpty;
   document.getElementById('empty').hidden = !isEmpty;
+  // Measure attached, visible labels rather than estimating their text widths.
+  board.querySelectorAll('.story-row').forEach(layoutMarkers);
 }
 
 function render() {

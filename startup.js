@@ -22,6 +22,7 @@ dialog.addEventListener('click', (e) => {
 });
 document.getElementById('plan-file').addEventListener('click', planFileClicked);
 window.addEventListener('focus', checkPlanFile);
+window.addEventListener('resize', () => document.querySelectorAll('.story-row').forEach(layoutMarkers));
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) checkPlanFile();
 });
