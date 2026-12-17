@@ -95,14 +95,6 @@ The page's Content Security Policy blocks third-party scripts, styles, images, n
 
 See [STRUCTURE.md](STRUCTURE.md) for architecture, format invariants and deliberate behaviour decisions, and [AGENTS.md](AGENTS.md#testing) for contributor rules and the rerunnable regression commands. Node.js is needed only for development checks, not to use the board.
 
-### Automatic checks and SonarCloud setup
+### Automatic checks
 
 Pushes and pull requests to `main` run syntax checks, regression tests and ESLint. The linter is installed only in a temporary CI directory; the app still has no dependencies, package manifest or build step. GitHub CodeQL default setup scans JavaScript separately. Dependency alerts, automatic security updates, secret scanning and push protection are enabled in repository settings. The software uses the [MIT license](LICENSE).
-
-SonarCloud is optional until configured; its workflow reports a skipped scan without failing checks when configuration is missing:
-
-1. Sign in to [SonarQube Cloud](https://sonarcloud.io) with GitHub, create or choose an organization, and import `joaoviriatosantos/Planning-Assistant` as a public project.
-2. Turn off **Automatic Analysis** in the project's **Administration > Analysis Method**, since this repository uses CI-based analysis.
-3. In your SonarCloud account's **My Account > Security**, generate an analysis token. In GitHub **Settings > Secrets and variables > Actions > Secrets**, add it as the repository secret **SONAR_TOKEN**. Never paste the token into code, issues or chat.
-4. In GitHub **Settings > Secrets and variables > Actions > Variables**, set **SONAR_ORGANIZATION** to the actual SonarCloud organization key and **SONAR_PROJECT_KEY** to the imported project's key.
-5. After publishing these workflows to `main`, run **Actions > SonarCloud > Run workflow**, or push a change. Fork pull requests without access to the secret skip the scan. SonarCloud will fail its scan job for real configuration/analysis errors once enabled.

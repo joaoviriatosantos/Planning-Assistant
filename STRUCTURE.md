@@ -21,7 +21,6 @@ The app has no dependencies, framework or build step. `index.html` opens directl
 | `tests/persistence.test.cjs` | Real browser scripts in Node VM contexts with synthetic storage/file handles; checks restore/import and overwrite prevention. |
 | `eslint.config.cjs` | ESLint flat config; derives cross-file bindings for classic scripts and checks Node tests separately. Tooling is installed outside the repository only for checks. |
 | `.github/workflows/checks.yml` | Syntax, Node regression tests and CI-only ESLint on pushes/pull requests to `main`. |
-| `.github/workflows/sonarcloud.yml`, `sonar-project.properties` | Optional SonarCloud scan of explicit app files and tests, excluding the live plan. Skips when the secret or project variables are missing. |
 | `LICENSE` | MIT terms, copyright 2026 joaoviriatosantos. |
 | `plan.json` | The team's live user data. Never inspect, change or use it as a test fixture. |
 
