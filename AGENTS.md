@@ -55,6 +55,8 @@ node --check core.js && node --check app.js && node --check plan-file.js && node
 
 `tests/core.test.cjs` exercises the actual core functions: legacy migrations, normalization, shared membership, lanes, point allocation, capacity calculations and version rejection. `tests/persistence.test.cjs` runs the browser scripts in Node's VM with in-memory storage/file handles to cover startup restoration, import and overwrite protection. These tests never read or write the team's plan file.
 
+CI also runs ESLint 9 with `eslint.config.cjs`. Install `eslint@9 @eslint/js@9 globals@16 espree@10` only in a temporary directory outside the repository; set `NODE_PATH` to that directory's `node_modules` and run its `eslint` executable from this worktree. Never add a package manifest or node_modules here.
+
 For browser-facing or script-loading changes, also validate the real page:
 
 1. Run the commands above.

@@ -6,6 +6,8 @@ A lightweight sprint planning board for one team working across several products
 
 No install or build step. Open `index.html` in a browser (double-click it, or `open index.html` on macOS). Keep all the accompanying JavaScript and CSS files in the same folder.
 
+Or open [the hosted board on GitHub Pages](https://joaoviriatosantos.github.io/Planning-Assistant/). It runs the latest published version on `main`. Hosting does not upload your browser's plan or automatically open the public `plan.json`; use Import or Link plan file as before. Local files and the hosted site have separate browser storage, so Export/Import transfers your board between them.
+
 Plans save automatically in your browser. Use **Export** for a JSON backup and **Import** to replace the board from a backup. To share through git, [link a plan file](#sharing-the-plan-through-the-repository).
 
 ## Glossary
@@ -85,6 +87,22 @@ The app rejects a plan from a newer format before importing, loading or overwrit
 
 These safeguards only exist in this and later app releases. Previously downloaded older apps cannot be retroactively protected and may still lose markers, shared assignments or lanes when saving. Update every copy before editing shared plans, and keep exported backups.
 
+Imports and linked files must be JSON plans no larger than **10 MiB**. Safety limits are 100 products, 500 sprints, 1,000 topics, 5,000 stories, 200 markers per topic and 50 people in a saved capacity calculation. Names/titles allow up to 500 characters (new product names still allow 12); identifiers allow 200 and links 2,048. Sprint dates must be valid, ordered and span at most 10 years; points/capacity must be finite numbers between 0 and 1,000,000 and lanes between 0 and 10,000. Invalid plans are refused rather than silently shortened. Invalid browser plan data locks editing and preserves the original; restore a valid backup or update the app. Jira links only use HTTP/HTTPS without embedded credentials.
+
+The page's Content Security Policy blocks third-party scripts, styles, images, network requests, embedded objects and form submissions. Dynamic product colours and board positioning still work. Export downloads do not require relaxing the policy. The repository and its `plan.json` remain public by choice; do not put confidential information or credentials in them.
+
 ## Contributor reference
 
 See [STRUCTURE.md](STRUCTURE.md) for architecture, format invariants and deliberate behaviour decisions, and [AGENTS.md](AGENTS.md#testing) for contributor rules and the rerunnable regression commands. Node.js is needed only for development checks, not to use the board.
+
+### Automatic checks and SonarCloud setup
+
+Pushes and pull requests to `main` run syntax checks, regression tests and ESLint. The linter is installed only in a temporary CI directory; the app still has no dependencies, package manifest or build step. GitHub CodeQL default setup scans JavaScript separately. Dependency alerts, automatic security updates, secret scanning and push protection are enabled in repository settings. The software uses the [MIT license](LICENSE).
+
+SonarCloud is optional until configured; its workflow reports a skipped scan without failing checks when configuration is missing:
+
+1. Sign in to [SonarQube Cloud](https://sonarcloud.io) with GitHub, create or choose an organization, and import `joaoviriatosantos/Planning-Assistant` as a public project.
+2. Turn off **Automatic Analysis** in the project's **Administration > Analysis Method**, since this repository uses CI-based analysis.
+3. In your SonarCloud account's **My Account > Security**, generate an analysis token. In GitHub **Settings > Secrets and variables > Actions > Secrets**, add it as the repository secret **SONAR_TOKEN**. Never paste the token into code, issues or chat.
+4. In GitHub **Settings > Secrets and variables > Actions > Variables**, set **SONAR_ORGANIZATION** to the actual SonarCloud organization key and **SONAR_PROJECT_KEY** to the imported project's key.
+5. After publishing these workflows to `main`, run **Actions > SonarCloud > Run workflow**, or push a change. Fork pull requests without access to the secret skip the scan. SonarCloud will fail its scan job for real configuration/analysis errors once enabled.

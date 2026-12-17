@@ -1,0 +1,28 @@
+name: Quality checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check script syntax
+        run: |
+          for script in *.js *.cjs tests/*.cjs; do node --check "$script"; done
+      - name: Regression tests
+        run: node --test tests/*.test.cjs
+      - name: Install CI-only linter
+        run: npm install --prefix "$RUNNER_TEMP/planning-lint" --no-save --package-lock=false eslint@9 @eslint/js@9 globals@16 espree@10
+      - name: Lint
+        run: NODE_PATH="$RUNNER_TEMP/planning-lint/node_modules" "$RUNNER_TEMP/planning-lint/node_modules/.bin/eslint" .

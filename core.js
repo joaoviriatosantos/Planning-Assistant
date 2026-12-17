@@ -5,6 +5,82 @@
 const STORAGE_KEY = 'planning-assistant:v2';
 const LEGACY_STORAGE_KEY = 'planning-assistant:v1';
 const PLAN_VERSION = 7;
+const MAX_PLAN_BYTES = 10 * 1024 * 1024;
+const PLAN_LIMITS = { products: 100, sprints: 500, epics: 1000, stories: 5000, markers: 200 };
+
+class PlanValidationError extends Error {
+  constructor(message) {
+    super(`Invalid plan: ${message} The original data has not been overwritten.`);
+    this.name = 'PlanValidationError';
+  }
+}
+
+function safeHttpUrl(value) {
+  if (typeof value !== 'string' || value.length > 2048 || !/^https?:\/\//i.test(value.trim())) return '';
+  try {
+    const url = new URL(value.trim());
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? value.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+function assertPlanData(raw) {
+  const fail = (message) => { throw new PlanValidationError(message); };
+  const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
+  if (!record(raw)) fail('expected an object.');
+  const text = (value, label, max = 500) => {
+    if (value !== undefined && (typeof value !== 'string' || value.length > max)) fail(`${label} must be text of at most ${max} characters.`);
+  };
+  text(raw.jiraBaseUrl, 'Jira base URL', 2048);
+  if (record(raw.products) && !raw.sprints) {
+    if (Object.keys(raw.products).length > PLAN_LIMITS.products) fail('too many products.');
+    for (const [id, product] of Object.entries(raw.products)) {
+      text(id, 'product id', 200);
+      assertPlanData(product);
+    }
+    return;
+  }
+  for (const key of ['products', 'sprints', 'epics', 'stories']) {
+    const list = raw[key];
+    if (list === undefined) continue;
+    if (!Array.isArray(list) || list.length > PLAN_LIMITS[key]) fail(`${key} must be a list of at most ${PLAN_LIMITS[key]} items.`);
+    const ids = new Set();
+    for (const item of list) {
+      if (!record(item)) fail(`${key} contains a non-object item.`);
+      text(item.id, `${key} id`, 200);
+      if (!item.id?.trim() || ids.has(item.id)) fail(`${key} ids must be non-empty and unique.`);
+      ids.add(item.id);
+      text(item.name, `${key} name`);
+      text(item.title, 'story title');
+      text(item.jira, 'Jira reference', 2048);
+      if (key === 'sprints') {
+        if (!isISODate(item.start) || !isISODate(item.end) || item.end < item.start
+          || (Date.parse(item.end) - Date.parse(item.start)) / 86400000 > 3660) fail('invalid sprint dates (maximum span is 10 years).');
+      }
+      for (const field of ['points', 'capacity']) {
+        if (item[field] !== undefined && (typeof item[field] !== 'number' || !Number.isFinite(item[field])
+          || item[field] < 0 || item[field] > 1000000)) fail(`${field} must be a finite number from 0 to 1000000.`);
+      }
+      if (item.lane !== undefined && (!Number.isSafeInteger(item.lane) || item.lane < 0 || item.lane > 10000)) fail('invalid story lane.');
+      for (const field of ['product', 'epicId', 'sprintId', 'endSprintId']) {
+        if (item[field] !== null) text(item[field], field, 200);
+      }
+      if (item.products !== undefined && (!Array.isArray(item.products) || item.products.length > PLAN_LIMITS.products
+        || item.products.some((id) => typeof id !== 'string' || id.length > 200))) fail('invalid topic products.');
+      if (Array.isArray(item.markers)) {
+        if (item.markers.length > PLAN_LIMITS.markers) fail('too many markers on a topic.');
+        for (const marker of item.markers) {
+          if (!record(marker)) continue;
+          text(marker.name, 'marker name');
+          text(marker.id, 'marker id', 200);
+        }
+      }
+      const calc = item.capacityCalc;
+      if (calc && Array.isArray(calc.daysOff) && calc.daysOff.length > 50) fail('capacity calculator supports at most 50 people.');
+    }
+  }
+}
 
 class PlanVersionError extends Error {
   constructor(version) {
@@ -98,12 +174,20 @@ function migrateV1(old) {
 
 function normalizeState(raw) {
   assertPlanVersion(raw);
+  assertPlanData(raw);
   if (raw && raw.products && !raw.sprints) raw = migrateV1(raw);
+  assertPlanData(raw);
   const s = { ...emptyState(), ...(raw || {}) };
   for (const k of ['sprints', 'epics', 'stories']) if (!Array.isArray(s[k])) s[k] = [];
   s.products = Array.isArray(raw?.products) ? normalizeProducts(raw.products) : productsInUse(s);
   const ids = s.products.map((p) => p.id);
+  s.jiraBaseUrl = safeHttpUrl(s.jiraBaseUrl);
+  s.sprints.forEach((sp) => { sp.name = sp.name || 'Sprint'; });
+  s.stories.forEach((st) => { st.title = st.title || 'Story'; });
   s.epics.forEach((e) => {
+    e.name = e.name || 'Topic';
+    e.jira = e.jira || '';
+    if (!/^[A-Z][A-Z0-9_]+-\d+$/.test(e.jira)) e.jira = safeHttpUrl(e.jira);
     // Older data stored a single `product` per topic.
     const list = Array.isArray(e.products) ? e.products : [e.product];
     e.products = ids.filter((p) => list.includes(p));
@@ -124,7 +208,7 @@ function normalizeState(raw) {
   });
   s.sprints.forEach((sp) => {
     const c = sp.capacityCalc;
-    const valid = c && Number(c.perPerson) > 0 && Array.isArray(c.daysOff) && c.daysOff.length
+    const valid = c && Number.isFinite(Number(c.perPerson)) && Number(c.perPerson) > 0 && Array.isArray(c.daysOff) && c.daysOff.length
       && c.daysOff.every((n) => Number.isFinite(n) && n >= 0);
     if (!valid) delete sp.capacityCalc;
     else if (!(Number.isFinite(c.holidays) && c.holidays >= 0)) c.holidays = 0;
@@ -198,8 +282,9 @@ const sumPoints = (stories) => stories.reduce((t, s) => t + (Number(s.points) ||
 // Monday to Friday between the sprint's start and end dates, inclusive.
 function workingDays(sprint) {
   let n = 0;
-  for (let d = sprint.start; d <= sprint.end; d = addDays(d, 1)) {
-    const day = parseISO(d).getDay();
+  const end = parseISO(sprint.end);
+  for (const d = parseISO(sprint.start); d <= end; d.setDate(d.getDate() + 1)) {
+    const day = d.getDay();
     if (day !== 0 && day !== 6) n++;
   }
   return n;
@@ -261,11 +346,16 @@ function serializePlan(s) {
 }
 
 function parsePlan(text) {
+  if (typeof text !== 'string' || new TextEncoder().encode(text).length > MAX_PLAN_BYTES) {
+    throw new PlanValidationError('file exceeds 10 MiB.');
+  }
   const data = JSON.parse(text);
   assertPlanVersion(data);
   if (!data || typeof data !== 'object' || (!Array.isArray(data.sprints) && typeof data.products !== 'object')) {
     throw new Error('This is not a Planning Assistant plan.');
   }
+  assertPlanData(data);
+  if (data.products && !data.sprints) assertPlanData(migrateV1(data));
   return data;
 }
 
@@ -299,5 +389,6 @@ if (typeof module !== 'undefined' && module.exports) {
     emptyState, normalizeState, migrateV1, scheduleOrphans, resolveProduct, resolveStoryProducts,
     storyRange, assignStoryLanes, workingDays, expectedCapacity, parseDays, sumPoints,
     serializePlan, parsePlan, storiesInSprint, productLoads, PlanVersionError,
+    PlanValidationError, safeHttpUrl, MAX_PLAN_BYTES, PLAN_LIMITS,
   };
 }

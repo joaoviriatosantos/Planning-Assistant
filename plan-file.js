@@ -81,7 +81,9 @@ function queuePlanFile(task) {
 async function writePlanFile() {
   ensureCompatibleStorage();
   // Recheck even when timestamps match: external writers may preserve lastModified.
-  const existing = await (await planFile.handle.getFile()).text();
+  const file = await planFile.handle.getFile();
+  if (file.size > MAX_PLAN_BYTES) throw new PlanValidationError('file exceeds 10 MiB.');
+  const existing = await file.text();
   if (existing.trim()) parsePlan(existing);
   clearPlanFileFeedback();
   planFile.saving = true;
@@ -105,6 +107,7 @@ async function writePlanFile() {
 async function syncPlanFile(file) {
   ensureCompatibleStorage();
   file = file || await planFile.handle.getFile();
+  if (file.size > MAX_PLAN_BYTES) throw new PlanValidationError('file exceeds 10 MiB.');
   const text = await file.text();
   const data = text.trim() ? parsePlan(text) : null;
   const board = serializePlan(state);

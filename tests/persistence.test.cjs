@@ -25,7 +25,7 @@ function browser(storage = new Map()) {
       removeItem: (key) => storage.delete(key),
     },
     document: { getElementById: (id) => nodes[id], querySelector: (selector) => nodes[selector] },
-    window: {}, alert: (text) => alerts.push(text),
+    window: {}, TextEncoder, URL, alert: (text) => alerts.push(text),
     confirm() { throw new Error('Unexpected confirmation'); },
     setTimeout: () => 1, clearTimeout() {},
   });
@@ -101,6 +101,33 @@ test('import rejects a future plan without replacement confirmation or local cha
   assert.equal(b.storage.get(KEY), fixture());
   assert.equal(b.run('state.stories[0].title'), 'Saved story');
   assert.match(b.alerts[0], /Could not import.*version 8/);
+});
+
+test('malformed imported and linked items never replace storage or open a writable file', async () => {
+  const invalid = JSON.parse(fixture());
+  invalid.stories = [null];
+  const text = JSON.stringify(invalid);
+  const b = browser(new Map([[KEY, fixture()]]));
+  b.context.imported = { text: async () => text };
+  await b.run('importData(imported)');
+  assert.equal(b.storage.get(KEY), fixture());
+  assert.match(b.alerts[0], /Invalid plan/);
+  const handle = fileHandle(text);
+  b.context.handle = handle;
+  await b.run('planFile.handle = handle; queuePlanFile(() => writePlanFile())');
+  assert.equal(handle.writes, 0);
+  assert.equal(handle.text, text);
+  assert.match(b.run('planFile.error'), /Invalid plan/);
+});
+
+test('invalid browser plan locks editing rather than replacing its original text', () => {
+  const raw = JSON.parse(fixture());
+  raw.epics = [null];
+  const text = JSON.stringify(raw);
+  const b = browser(new Map([[KEY, text]]));
+  assert.equal(b.run('storageBlocked.name'), 'PlanValidationError');
+  assert.throws(() => b.run('save()'), { name: 'PlanValidationError' });
+  assert.equal(b.storage.get(KEY), text);
 });
 
 test('connecting a newer plan fails explicitly without replacing board or file', async () => {

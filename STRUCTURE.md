@@ -19,6 +19,10 @@ The app has no dependencies, framework or build step. `index.html` opens directl
 | `icon.svg` | Browser and toolbar icon. |
 | `tests/core.test.cjs` | Dependency-free Node regressions for migrations and planning calculations. |
 | `tests/persistence.test.cjs` | Real browser scripts in Node VM contexts with synthetic storage/file handles; checks restore/import and overwrite prevention. |
+| `eslint.config.cjs` | ESLint flat config; derives cross-file bindings for classic scripts and checks Node tests separately. Tooling is installed outside the repository only for checks. |
+| `.github/workflows/checks.yml` | Syntax, Node regression tests and CI-only ESLint on pushes/pull requests to `main`. |
+| `.github/workflows/sonarcloud.yml`, `sonar-project.properties` | Optional SonarCloud scan of explicit app files and tests, excluding the live plan. Skips when the secret or project variables are missing. |
+| `LICENSE` | MIT terms, copyright 2026 joaoviriatosantos. |
 | `plan.json` | The team's live user data. Never inspect, change or use it as a test fixture. |
 
 Scripts share their global lexical scope; this is intentional for direct-file use. Pure helpers must finish initializing **before** `app.js` calls `loadState()`. In particular, normalization needs the date helpers; initializing them after `loadState()` would cause valid stored plans to fall through the old load-error fallback.
@@ -31,7 +35,7 @@ Scripts share their global lexical scope; this is intentional for direct-file us
 - **Membership:** `resolveProduct(epic, preferred, fallback)` and `resolveStoryProducts(story, state)` are pure. UI wrappers `productFor` (defaults fallback to the current view) and `storyProducts` (uses the current state) keep callers consistent.
 - **Load:** `storiesInSprint(state, sprintId)` divides each covered story's total equally over its chronological range. `productLoads(stories, state)` splits that sprint share among effective products. `loadBlock()` uses both without filtering team load by the current view.
 - **Interaction:** native HTML5 dragging uses `drag = { type, id, sprintOffset? }`. Pointer events resize intervals; keyboard equivalents use the same lane/range rules. `assignStoryLanes(state, preferredId)` gives a moved card priority.
-- **Colours:** `renderProductStyles()` generates `[data-product="<id>"]` rules in `#product-colours`; use `var(--product)` and `var(--product-soft)`.
+- **Colours:** `renderProductStyles()` generates escaped `[data-product="<id>"]` rules in a constructed, adopted `CSSStyleSheet`; use `var(--product)` and `var(--product-soft)`. `h()` sets dynamic layout declarations through `style.cssText` rather than style attributes, so CSP does not need `unsafe-inline`. This requires a modern browser supporting adopted stylesheets.
 - **Dates:** local-time ISO `YYYY-MM-DD` strings, through `parseISO`, `toISO`, `addDays`. Never parse these with `new Date('YYYY-MM-DD')` (UTC).
 
 ## Deliberate behaviour
@@ -54,6 +58,10 @@ Every item in this section is a **(decision)**; ask before reversing it. User-fa
 Browser storage uses `planning-assistant:v2`; `planning-assistant:v1` remains a read-only legacy fallback migrated by `migrateV1()`. Browser saves, exports and linked files use `serializePlan()` and `PLAN_VERSION` (**7**). Older browser values without a version still load. `normalizeState()` upgrades old shapes on startup, import and linked-file load.
 
 `assertPlanVersion()` runs **before** normalization and serialization, and `parsePlan()` checks it before an imported/linked plan can replace state. Future or malformed explicit versions raise `PlanVersionError`; they never fall back to an editable empty plan. A newer browser plan locks editing and skips reconnecting the linked file. Every save rechecks browser storage, including changes made by another app tab. Update the app and reload to unlock it.
+
+`assertPlanData()` runs before normalization, import/file conflict decisions and file overwrite. `PlanValidationError` rejects malformed record types, duplicate/missing identifiers, invalid sprint dates/numbers and excessive list/text sizes; limits are documented in README. Legacy per-product plans are checked both before migration and after combining their lists. Imports/linked reads check file size before reading and `parsePlan()` checks UTF-8 text size. Invalid browser structures lock editing just like unsupported versions; linked failures disconnect saving and preserve the original file. Missing legacy sprint/topic/story display names receive safe defaults. Invalid marker/calculator entries retain their existing normalization behavior; non-finite per-person values are discarded. HTTP/HTTPS links are checked with `safeHttpUrl()` before display, not interpreted as markup.
+
+`index.html` declares a restrictive meta CSP: own scripts/styles/images only, no connections, objects, base changes or form submissions. Constructed CSS and CSSOM property updates support dynamic styling without nonces or inline exceptions. The meta policy does not provide `frame-ancestors` (which needs an HTTP header); no claim of embedding protection is made. GitHub Pages serves the root of `main`, configured in repository settings, without a build step; browser storage is origin-specific and the plan is not auto-fetched.
 
 Linked files are parsed before conflict choices and before opening a writable stream, even if `lastModified` is unchanged. Unsupported data disconnects automatic saves and displays the existing warning state. The original file is not truncated, normalized or downgraded. This does not retrofit safety into previously downloaded, pre-guard app releases; all collaborators must update. External file writes can still race an in-progress save: the API provides no atomic compare-and-swap, so one editor at a time remains required.
 

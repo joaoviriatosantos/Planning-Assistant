@@ -14,7 +14,7 @@ function loadState() {
       const raw = JSON.parse(localStorage.getItem(key));
       if (raw) return normalizeState(raw);
     } catch (err) {
-      if (err instanceof PlanVersionError) {
+      if (err instanceof PlanVersionError || err instanceof PlanValidationError) {
         storageBlocked = err;
         return emptyState();
       }
@@ -54,9 +54,10 @@ function ensureCompatibleStorage() {
         return;
       }
       assertPlanVersion(raw);
+      assertPlanData(raw);
     }
   } catch (err) {
-    if (err instanceof PlanVersionError) lockStorage(err);
+    if (err instanceof PlanVersionError || err instanceof PlanValidationError) lockStorage(err);
     throw err;
   }
 }
@@ -67,7 +68,7 @@ function commit() {
     scheduleOrphans(state);
     save();
   } catch (err) {
-    if (err instanceof PlanVersionError) return;
+    if (err instanceof PlanVersionError || err instanceof PlanValidationError) return;
     throw err;
   }
   savePlanFile();
@@ -94,6 +95,7 @@ function h(tag, props, ...children) {
     if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
     else if (k === 'class') el.className = v;
     else if (k === 'dataset') Object.assign(el.dataset, v);
+    else if (k === 'style') el.style.cssText = v;
     else el.setAttribute(k, v === true ? '' : v);
   }
   for (const c of children.flat()) {
@@ -171,9 +173,9 @@ const JIRA_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
 
 function epicLink(epic) {
   const ref = (epic.jira || '').trim();
-  if (/^https?:\/\//i.test(ref)) return ref;
+  if (safeHttpUrl(ref)) return safeHttpUrl(ref);
   const base = (state.jiraBaseUrl || '').trim().replace(/\/+$/, '');
-  if (JIRA_KEY.test(ref) && /^https?:\/\//i.test(base)) return `${base}/browse/${ref}`;
+  if (JIRA_KEY.test(ref) && safeHttpUrl(base)) return safeHttpUrl(`${base}/browse/${ref}`);
   return null;
 }
 
@@ -385,14 +387,19 @@ function productForm(product) {
 }
 
 // Product colours are user-defined, so their CSS is generated rather than written in styles.css.
+let productStyleSheet;
 function renderProductStyles() {
-  let style = document.getElementById('product-colours');
-  if (!style) {
-    style = h('style', { id: 'product-colours' });
-    document.head.append(style);
+  if (!productStyleSheet) {
+    productStyleSheet = new CSSStyleSheet();
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, productStyleSheet];
   }
-  style.textContent = state.products.map((p) => `[data-product="${CSS.escape(p.id)}"] {`
-    + ` --product: ${p.color}; --product-soft: color-mix(in srgb, ${p.color} 14%, #fff); }`).join('\n');
+  // CSSOM updates preserve dynamic colours without allowing inline stylesheet text in the CSP.
+  const sheet = productStyleSheet;
+  while (sheet.cssRules.length) sheet.deleteRule(0);
+  for (const p of state.products) {
+    sheet.insertRule(`[data-product="${CSS.escape(p.id)}"] {`
+      + ` --product: ${p.color}; --product-soft: color-mix(in srgb, ${p.color} 14%, #fff); }`, sheet.cssRules.length);
+  }
 }
 
 // ---------- Sprint ----------
@@ -1225,6 +1232,7 @@ function settingsForm() {
       },
     ],
     onSave: (d) => {
+      if (d.jiraBaseUrl.trim() && !safeHttpUrl(d.jiraBaseUrl)) return 'Enter an HTTP or HTTPS URL without credentials (at most 2048 characters).';
       state.jiraBaseUrl = d.jiraBaseUrl.trim();
     },
   });
@@ -1241,6 +1249,7 @@ function exportData() {
 
 async function importData(file) {
   try {
+    if (file.size > MAX_PLAN_BYTES) throw new PlanValidationError('file exceeds 10 MiB.');
     const data = parsePlan(await file.text());
     if (!confirm('Replace all current plans with the imported file?')) return;
     state = normalizeState(data);

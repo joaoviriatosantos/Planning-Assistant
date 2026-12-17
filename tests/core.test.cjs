@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const {
   normalizeState, resolveProduct, resolveStoryProducts, assignStoryLanes,
   storiesInSprint, productLoads, sumPoints, workingDays, expectedCapacity, parseDays,
-  serializePlan, parsePlan, PlanVersionError,
+  serializePlan, parsePlan, PlanVersionError, PlanValidationError, safeHttpUrl, MAX_PLAN_BYTES, PLAN_LIMITS,
 } = require('../core.js');
 
 function plan() {
@@ -151,6 +151,10 @@ test('capacity calculator handles weekdays, half days, holidays, rounding and no
   assert.equal(parseDays('1,5'), 1.5);
   assert.equal(parseDays('0.5'), 0.5);
   assert.ok(Number.isNaN(parseDays('1.25')));
+  assert.equal(workingDays({ start: '9999-12-31', end: '9999-12-31' }), 1);
+  const raw = plan();
+  raw.sprints[0].capacityCalc = { perPerson: '1e999', daysOff: [0] };
+  assert.equal(normalizeState(raw).sprints[0].capacityCalc, undefined);
 });
 
 test('future and malformed format versions are rejected before normalizing or serializing', () => {
@@ -162,4 +166,52 @@ test('future and malformed format versions are rejected before normalizing or se
     assert.throws(() => serializePlan(raw), PlanVersionError);
     assert.equal(JSON.stringify(raw), before);
   }
+});
+
+test('malformed items, excessive text, counts and dates are rejected explicitly', () => {
+  for (const change of [
+    (s) => { s.stories.push(null); },
+    (s) => { s.stories[0].title = {}; },
+    (s) => { s.stories[0].title = 'x'.repeat(501); },
+    (s) => { s.sprints[0].start = 123; },
+    (s) => { s.sprints[0].end = '9999-12-31'; },
+    (s) => { s.stories[0].lane = 10001; },
+    (s) => { s.stories[0].points = -1; },
+    (s) => { s.epics = Array(PLAN_LIMITS.epics + 1).fill(s.epics[0]); },
+    (s) => { s.stories.push({ ...s.stories[0] }); },
+    (s) => { s.epics[0].markers = Array(201).fill(null); },
+  ]) {
+    const raw = plan();
+    change(raw);
+    assert.throws(() => normalizeState(raw), PlanValidationError);
+    assert.throws(() => parsePlan(JSON.stringify(raw)), PlanValidationError);
+  }
+  assert.throws(() => parsePlan(' '.repeat(MAX_PLAN_BYTES + 1)), PlanValidationError);
+  assert.throws(() => normalizeState({ products: { a: null } }), PlanValidationError);
+});
+
+test('limits accept their boundaries without truncating existing plan fields', () => {
+  const raw = plan();
+  raw.stories[0].title = 'x'.repeat(500);
+  raw.epics[0].markers = Array.from({ length: 200 }, (_, i) => ({
+    id: `m${i}`, name: 'Release', date: '2026-12-16', color: 'green',
+  }));
+  const s = normalizeState(parsePlan(JSON.stringify(raw)));
+  assert.equal(s.stories[0].title, raw.stories[0].title);
+  assert.equal(s.epics[0].markers.length, 200);
+});
+
+test('data links allow only HTTP(S), preserve Jira keys and remove unsafe bases', () => {
+  for (const value of ['javascript:alert(1)', 'data:text/html,hi', 'file:///tmp/plan', 'https://user:pass@example.test', {}]) {
+    assert.equal(safeHttpUrl(value), '');
+  }
+  const raw = plan();
+  raw.jiraBaseUrl = 'javascript:alert(1)';
+  raw.epics[0].jira = 'data:text/html,hi';
+  const s = normalizeState(raw);
+  assert.equal(s.jiraBaseUrl, '');
+  assert.equal(s.epics[0].jira, '');
+  raw.epics[0].jira = 'EXP-123';
+  assert.equal(normalizeState(raw).epics[0].jira, 'EXP-123');
+  assert.equal(safeHttpUrl('https://example.test/browse/EXP-123'), 'https://example.test/browse/EXP-123');
 });
