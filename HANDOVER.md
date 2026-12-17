@@ -1,45 +1,39 @@
 # Handover
 
-_Last updated: 2026-12-17 UTC · branch `joaoviriatosantos-quality-security-pages` · based on `48d95ff` · quality/security changes included in this local commit, not pushed · no other uncommitted work_
+_Last updated: 2026-12-17 10:03 UTC · branch `joaoviriatosantos-quality-security-pages` · built on `7291ed1` · pushed to `main` with this handover · no uncommitted changes_
 
-> Check git before continuing. Repository settings are already applied; code/workflows in this commit are not yet on `main`.
+> True as of the time above; check git and the Pages deployment before continuing.
 
 ## Goal
-Add the user's selected automatic checks, MIT license, Content Security Policy, stricter plan input safeguards and GitHub Pages hosting without dependencies, a build step or a UI redesign.
+Deliver automatic checks, MIT licensing, CSP and imported-plan safeguards, and host the board on GitHub Pages. SonarCloud was explicitly dropped.
 
 ## Where the code is
-- This session's local branch contains the quality/security changes. `origin/main` was `48d95ff` when work began; no remote feature branch or PR was created.
-- Pages is live at https://joaoviriatosantos.github.io/Planning-Assistant/, serving the repository root on `main`. It currently serves the previously published app, not these unpushed safeguards.
-- See `STRUCTURE.md` for implementation and `README.md` for user behavior and exact SonarCloud setup steps.
+- Changes from `eb667bd` and `7291ed1` are being published directly to `main`; no PR or remote feature branch.
+- Pages: https://joaoviriatosantos.github.io/Planning-Assistant/ (root of `main`).
+- CodeQL default setup, Pages, dependency alerts/security updates and secret scanning/push protection are enabled in repository settings.
+- See `STRUCTURE.md`, `README.md` and `AGENTS.md` for design, use and contributor instructions.
 
 ## Latest changes
-- Added push/PR syntax, Node tests and ESLint checks; ESLint and its config dependencies install in a temporary CI directory, never in the app.
-- Added optional SonarCloud config/workflow with explicit source files and tests. Missing token/project variables skip the scan with a notice instead of failing CI.
-- Added MIT license, copyright 2026 joaoviriatosantos.
-- Added strict meta CSP; dynamic product colours now use an adopted stylesheet and generated layout uses CSSOM declarations. No inline-script/style exceptions, third-party resources or network requests are allowed.
-- Added plan shape, text, list, numeric and date bounds; malformed browser structures lock editing and malformed linked/imported files are refused before writes. HTTP/HTTPS-only links are validated. No plan-version bump is needed; legacy migrations and valid shared assignments/points/ranges remain intact.
-- Fixed capacity-day iteration at the four-digit year boundary and discarded non-finite per-person calculator inputs.
-- Enabled GitHub CodeQL default setup (initial scan succeeded), Pages, vulnerability alerts and automatic Dependabot security updates. Secret scanning and push protection were already enabled and remain enabled.
-- Verified 25 Node regressions, syntax checks and ESLint. Real headless Chrome covered direct-file v6 migration, strict CSP, generated colours/layout, dialogs, markers, keyboard resizing, drag/drop, Export/Import, synthetic linked-file saves/focus refresh, future-version preservation and the live Pages site without browser errors.
+- Added CI syntax checks, 25 Node regressions and temporary CI-only ESLint; MIT license and a strict CSP. Dynamic product colours/styles use browser CSSOM APIs.
+- Hardened imports, browser restore and linked-file loads with size, list, text, date, identifier and numeric limits; unsafe links are refused. Existing valid old plans still migrate.
+- Enabled GitHub Pages and security settings. SonarCloud files and docs were removed at the user's request (`7291ed1`).
+- Verified tests, syntax, ESLint and real Chrome for `file://` migration, CSP, board/dialog/marker/drag interactions, Export/Import, linked-file lifecycle and future-version protection. Live Pages loaded without browser errors before these changes were published.
 
 ## In progress
-- Nothing locally. Publishing the code awaits the user's explicit request to push.
-- SonarCloud is not configured: no SONAR_TOKEN secret or SONAR_ORGANIZATION / SONAR_PROJECT_KEY variables exist yet.
+- Nothing; changes and this handover are pushed to `main`.
 
 ## Next steps
-1. When the user says push, fetch/rebase on `origin/main`, refresh this handover to match the final changes, commit the handover update, and push `HEAD:main` only.
-2. Confirm the quality workflows and Pages deployment after that push. CodeQL uses default setup rather than a committed workflow.
-3. The user must create/import the SonarCloud public project, disable Automatic Analysis, create the analysis token as a GitHub repository secret and set the two project variables; instructions are in README.
+1. Check GitHub Actions for the new quality workflow and Pages deployment after this push.
+2. Pull `main` in the usual working copy and refresh the board.
 
-## Open questions
+## Open questions for João
 - Whether to move the repository into an organization.
 - Whether browser-local storage should continue alongside the linked plan file.
-- Capacity-calculator assumptions, product reordering and the default topic for + Story remain unconfirmed; preserve the existing decisions in STRUCTURE.
+- Capacity-calculator assumptions, product reordering and the default topic for + Story remain unconfirmed; see `STRUCTURE.md`.
 
 ## Watch out for
-- Never inspect, edit, reformat, test against or commit the public team's `plan.json`; leaving it public was explicitly approved.
-- No PRs or extra GitHub branches. Do not publish this session branch or push without permission.
-- Pages and local files have separate browser storage; hosting does not auto-fetch the public plan or synchronize users.
-- Adopted stylesheets require a modern browser. Meta CSP cannot enforce frame-ancestors; no embedding-protection claim is made.
-- Older app copies can still damage newer plans; all collaborators must update. Linked-file writes have no atomic compare-and-swap; one editor at a time.
-- Keep classic script order and the dependency-free direct-file entry point.
+- Never inspect, edit, reformat, test against or commit the public team's `plan.json`; keeping it public was explicitly approved.
+- No extra GitHub branches or PRs. Publish only direct to `main` with the user's authorization.
+- Pages and local files have separate browser storage; hosting does not auto-fetch or synchronize the plan.
+- Adopted stylesheets require a modern browser. Meta CSP cannot enforce `frame-ancestors`.
+- Older app copies can still damage newer plans. Linked-file writes have no atomic compare-and-swap; one editor at a time.
